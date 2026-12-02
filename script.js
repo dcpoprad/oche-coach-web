@@ -89,7 +89,7 @@ const dict = {
     }
 };
 
-let gamesDB = { Singles: [], Scoring: [], Doubles: [], Checkouts: [], Mix: [], Tournament: [] };
+let gamesDB = { Singles: [], Scoring: [], Doubles: [], Checkouts: [], Mix: [], Tournament: [], Academy: [] };
 let isDbLoaded = false;
 const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQlZbjJjH1cgIPJAB_dythYDtgd4joUx6ujzPBQUK_VSe3OhSEzzUvLNzOGGA6_EBuuqWd22KJMuKzC/pub?output=csv";
 
@@ -197,36 +197,38 @@ function updateMainBtnText() {
 
 function checkOnboarding() {
     const infoBtn = document.getElementById('infoToggle');
-    if (currentUserProfile && currentUserProfile.is_premium) {
+    const skipOnboarding = currentUserProfile && (currentUserProfile.is_premium || currentUserProfile.is_dc_junior || currentUserProfile.is_admin);
+
+    if (skipOnboarding) {
         document.getElementById('onboardingView').classList.add('hidden');
         document.getElementById('lobbyView').classList.remove('hidden');
-        if (infoBtn) {
+    } else {
+        document.getElementById('onboardingView').classList.remove('hidden');
+        document.getElementById('lobbyView').classList.add('hidden');
+    }
+
+    if (infoBtn) {
+        if (currentUserProfile && currentUserProfile.is_premium) {
             infoBtn.innerText = "★ PROFIL ★";
             infoBtn.classList.add('premium-active');
             infoBtn.style.backgroundColor = "";
             infoBtn.style.color = "";
             infoBtn.style.borderColor = "";
             infoBtn.style.fontWeight = "";
-        }
-    } else {
-        document.getElementById('onboardingView').classList.remove('hidden');
-        document.getElementById('lobbyView').classList.add('hidden');
-        if (infoBtn) {
-            if (!currentUserProfile) {
-                infoBtn.innerText = currentLang === 'EN' ? "LOGIN" : "PRIHLÁSENIE";
-                infoBtn.classList.remove('premium-active');
-                infoBtn.style.backgroundColor = "";
-                infoBtn.style.color = "";
-                infoBtn.style.borderColor = "";
-                infoBtn.style.fontWeight = "";
-            } else {
-                infoBtn.innerText = "GO PREMIUM";
-                infoBtn.classList.remove('premium-active');
-                infoBtn.style.backgroundColor = "#22c55e";
-                infoBtn.style.color = "var(--bg-dark)";
-                infoBtn.style.borderColor = "#22c55e";
-                infoBtn.style.fontWeight = "700";
-            }
+        } else if (!currentUserProfile) {
+            infoBtn.innerText = currentLang === 'EN' ? "LOGIN" : "PRIHLÁSENIE";
+            infoBtn.classList.remove('premium-active');
+            infoBtn.style.backgroundColor = "";
+            infoBtn.style.color = "";
+            infoBtn.style.borderColor = "";
+            infoBtn.style.fontWeight = "";
+        } else {
+            infoBtn.innerText = "GO PREMIUM";
+            infoBtn.classList.remove('premium-active');
+            infoBtn.style.backgroundColor = "#22c55e";
+            infoBtn.style.color = "var(--bg-dark)";
+            infoBtn.style.borderColor = "#22c55e";
+            infoBtn.style.fontWeight = "700";
         }
     }
 }
@@ -665,13 +667,17 @@ function setupEventListeners() {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         currentActiveGames = gamesDB[selectedFocus]; 
         
-        if (selectedTime === 30) currentBlockPlan = [10, 10, 10]; 
-        else if (selectedTime === 45) currentBlockPlan = [10, 10, 10, 15]; 
-        else if (selectedTime === 60) currentBlockPlan = [10, 10, 10, 15, 15]; 
-        else if (selectedTime === 90) currentBlockPlan = [10, 10, 10, 15, 15, 15, 15]; 
-        else if (selectedTime === 180) currentBlockPlan = [10, 10, 10, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15]; 
+        if (selectedTime === 30) currentBlockPlan = [10, 5, 5, 10]; 
+        else if (selectedTime === 45) currentBlockPlan = [10, 5, 5, 10, 15]; 
+        else if (selectedTime === 60) currentBlockPlan = [10, 5, 5, 10, 5, 10, 15]; 
+        else if (selectedTime === 90) currentBlockPlan = [10, 5, 5, 10, 5, 10, 5, 10, 15, 15]; 
+        else if (selectedTime === 180) currentBlockPlan = [
+            10, 5, 5, 10, 5, 10, 15,
+            10, 5, 5, 10, 5, 10, 15,
+            10, 5, 5, 10, 5, 10, 15
+        ]; 
         else if (selectedFocus === 'Tournament') currentBlockPlan = [10, 5]; 
-        else currentBlockPlan = [15];
+        else currentBlockPlan = [10];
         
         currentBlockIndex = 0;
         currentGameIndex = getSmartGameIndex(currentActiveGames, currentBlockPlan[currentBlockIndex], -1);
@@ -697,13 +703,23 @@ function setupEventListeners() {
         let bm = currentBlockPlan[currentBlockIndex];
         let attempts = 0;
         do { 
-            currentGameIndex = (currentGameIndex + 1) % currentActiveGames.length; attempts++; 
-        } while (attempts < currentActiveGames.length && (currentActiveGames[currentGameIndex].en_title === "MasterCaller" || currentActiveGames[currentGameIndex].en_title === "Game 201 DO") && bm !== 15 && bm !== 20);
+            currentGameIndex = (currentGameIndex + 1) % currentActiveGames.length;
+            attempts++; 
+            const g = currentActiveGames[currentGameIndex];
+            const tooLong = g.minDuration > bm;
+            const tourneyBlocked = (selectedFocus === 'Mix' && currentBlockIndex > 0 && g.category === 'Tournament');
+            if (!tooLong && !tourneyBlocked) break;
+        } while (attempts < currentActiveGames.length);
         updateHintTexts(); 
     });
 
     document.getElementById('hintReadyBtn').addEventListener('click', () => {
         const game = currentActiveGames[currentGameIndex];
+        if (!window.playedSessionGames) window.playedSessionGames = [];
+        if (game && game.uid && !window.playedSessionGames.includes(game.uid)) {
+            window.playedSessionGames.push(game.uid);
+        }
+
         document.getElementById('blockCategory').innerText = selectedFocus.toUpperCase(); 
         document.getElementById('blockTitle').innerText = currentLang === 'EN' ? game.en_title : game.sk_title; 
         document.getElementById('blockShortInstructions').innerText = currentLang === 'EN' ? game.en_short : game.sk_short;
@@ -766,7 +782,8 @@ function setupEventListeners() {
 
 function getSmartGameIndex(list, blockMins, prevIndex) {
     if (window.isTourneySeq) return currentBlockIndex;
-    
+    if (!list || list.length === 0) return 0;
+
     if (!window.playedSessionGames) {
         window.playedSessionGames = [];
     }
@@ -776,32 +793,53 @@ function getSmartGameIndex(list, blockMins, prevIndex) {
     if (progress > 0.75) targetPhase = 4;
     else if (progress > 0.50) targetPhase = 3;
     else if (progress > 0.20) targetPhase = 2;
-    
+
+    const isEligible = (g) => {
+        if (g.minDuration > blockMins) return false;
+        if (selectedFocus === 'Mix' && currentBlockIndex > 0 && g.category === 'Tournament') return false;
+        return true;
+    };
+
+    // 1. Všetky hry pre danú fázu a maximálnu dĺžku bloku
     let valid = [];
     for (let i = 0; i < list.length; i++) {
-        if (!list[i].phases.includes(targetPhase)) continue;
-        if ((list[i].en_title === "MasterCaller" || list[i].en_title === "Game 201 DO") && blockMins !== 15 && blockMins !== 20) continue;
-        if (selectedFocus === 'Mix' && currentBlockIndex > 0 && gamesDB['Tournament'].includes(list[i])) continue;
-        valid.push(i);
+        if (list[i].phases.includes(targetPhase) && isEligible(list[i])) valid.push(i);
     }
-    
+
+    // 2. Ak pre danú fázu nič nesedí (napr. Singles vo fáze 3/4), berieme ľubovoľnú fázu danej kategórie
     if (valid.length === 0) {
         for (let i = 0; i < list.length; i++) {
-            if ((list[i].en_title === "MasterCaller" || list[i].en_title === "Game 201 DO") && blockMins !== 15 && blockMins !== 20) continue;
-            if (selectedFocus === 'Mix' && currentBlockIndex > 0 && gamesDB['Tournament'].includes(list[i])) continue;
-            valid.push(i);
+            if (isEligible(list[i])) valid.push(i);
         }
     }
 
-    let unplayed = valid.filter(i => !window.playedSessionGames.includes(i));
-    
-    if (unplayed.length === 0) {
-        window.playedSessionGames = window.playedSessionGames.filter(id => !valid.includes(id));
-        unplayed = valid;
+    // 3. Núdzová záloha (keby bola kategória bez krátkych hier)
+    if (valid.length === 0) {
+        for (let i = 0; i < list.length; i++) valid.push(i);
     }
-    
+
+    // 4. Uprednostnenie hier presne pre danú dĺžku bloku (15m pre 15m blok, 10m pre 10m blok)
+    let preferred = valid.filter(i => list[i].minDuration === blockMins);
+    let pool = preferred.length > 0 ? preferred : valid;
+
+    // 5. Neopakovať už odohrané hry (podľa jedinečného UID)
+    let unplayed = pool.filter(i => !window.playedSessionGames.includes(list[i].uid));
+
+    // Ak sa vyčerpali presné (napr. obe 15-minútovky), skús nehrané z celej eligible skupiny
+    if (unplayed.length === 0 && pool !== valid) {
+        unplayed = valid.filter(i => !window.playedSessionGames.includes(list[i].uid));
+    }
+
+    // Ak je už všetko odohrané, vyčisti z histórie aktuálny pool a začni nové kolo
+    if (unplayed.length === 0) {
+        const poolUids = pool.map(i => list[i].uid);
+        window.playedSessionGames = window.playedSessionGames.filter(uid => !poolUids.includes(uid));
+        unplayed = pool.filter(i => i !== prevIndex);
+        if (unplayed.length === 0) unplayed = pool;
+    }
+
     let chosen = unplayed[Math.floor(Math.random() * unplayed.length)];
-    window.playedSessionGames.push(chosen);
+    window.playedSessionGames.push(list[chosen].uid);
     return chosen;
 }
 
@@ -854,7 +892,8 @@ function applyFreemiumLocks() {
 function updateHintTexts() { 
     if(currentActiveGames.length === 0 || !currentActiveGames[currentGameIndex]) return; 
     const g = currentActiveGames[currentGameIndex]; 
-    document.getElementById('hintCategory').innerText = selectedFocus.toUpperCase(); 
+    const bm = currentBlockPlan[currentBlockIndex];
+    document.getElementById('hintCategory').innerText = bm ? `${selectedFocus.toUpperCase()} • ${bm} MIN` : selectedFocus.toUpperCase(); 
     document.getElementById('hintTitle').innerText = currentLang === 'EN' ? g.en_title : g.sk_title; 
     document.getElementById('hintLongText').innerText = currentLang === 'EN' ? g.en_long : g.sk_long; 
 }
@@ -954,20 +993,33 @@ function loadDatabase() {
             
             let phasesRaw = r.length > 8 && r[8] ? r[8].trim() : "";
             let phasesArr = phasesRaw ? phasesRaw.split(',').map(s => parseInt(s.trim())).filter(n => !isNaN(n)) : [1, 2, 3, 4];
-            
-            gamesDB[cat].push({
+
+            let minDurRaw = r.length > 9 && r[9] ? parseInt(r[9].trim()) : 10;
+            let minDuration = isNaN(minDurRaw) ? 10 : minDurRaw;
+
+            let academyRaw = r.length > 10 && r[10] ? r[10].trim().toUpperCase().replace('Á', 'A') : "NIE";
+            let isAcademy = (academyRaw === "ANO" || academyRaw === "YES" || academyRaw === "TRUE");
+
+            const gameObj = {
+                uid: `${cat}|${r[1].trim()}|${targetsRaw}`,
+                category: cat,
                 en_title: r[1].trim(), sk_title: r[2].trim(),
                 en_short: r[3].trim(), sk_short: r[4].trim(),
                 en_long: r[5].trim(), sk_long: r[6].trim(),
                 targets: targetsArr,
-                phases: phasesArr
-            });
+                phases: phasesArr,
+                minDuration: minDuration,
+                isAcademy: isAcademy
+            };
+
+            gamesDB[cat].push(gameObj);
+            if (isAcademy) gamesDB['Academy'].push(gameObj);
         }
         
         gamesDB['Mix'] = [].concat(gamesDB['Tournament'], gamesDB['Singles'], gamesDB['Scoring'], gamesDB['Doubles'], gamesDB['Checkouts']);
         isDbLoaded = true;
         checkRequirements(); 
-        console.log("OCHE COACH Database successfully loaded from Google Sheets!");
+        console.log(`OCHE COACH DB loaded! Mix: ${gamesDB['Mix'].length}, Academy: ${gamesDB['Academy'].length}`);
     })
     .catch(err => {
         console.error("Database Load Error:", err);
