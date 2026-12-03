@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oche-coach-v2';
+const CACHE_NAME = 'oche-coach-v3';
 
 // 1. INŠTALÁCIA - Stiahne nové súbory do novej pamäte
 self.addEventListener('install', event => {
@@ -18,7 +18,7 @@ self.addEventListener('install', event => {
   );
 });
 
-// 2. AKTIVÁCIA - Upratovačka (Vymaže starú pamäť, napr. v1)
+// 2. AKTIVÁCIA - Upratovačka (Vymaže starú pamäť, napr. v2)
 self.addEventListener('activate', event => {
   event.waitUntil(clients.claim()); // Okamžite prevezme kontrolu nad stránkou
 
@@ -26,7 +26,7 @@ self.addEventListener('activate', event => {
     caches.keys().then(cacheNames => {
       return Promise.all(
         cacheNames.map(cacheName => {
-          // Ak sa názov pamäte nezhoduje s aktuálnym (v2), vymaž ho
+          // Ak sa názov pamäte nezhoduje s aktuálnym (v3), vymaž ho
           if (cacheName !== CACHE_NAME) {
             console.log('Oche Coach: Vymazávam starú cache ->', cacheName);
             return caches.delete(cacheName);
