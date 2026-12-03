@@ -39,12 +39,171 @@
         <div class="tile focus-tile" data-val="Singles">Singles</div><div class="tile focus-tile" data-val="Scoring">Scoring</div><div class="tile focus-tile" data-val="Doubles">Doubles</div><div class="tile focus-tile" data-val="Checkouts">Checkouts</div><div class="tile focus-tile mix-tile" id="mixTile" data-val="Mix">Mix</div>
       </div>
     </div>
-    <div class="selection-group"><h3 id="t_tournament">TOURNAMENT</h3>
+    <div class="selection-group"><h3 id="t_tournament">SPECIAL</h3>
       <div class="tile-grid">
-        <div class="tile tourney-tile" id="warmUpSeqBtn" data-val="15" style="flex: 1 1 100%; font-size: 1.2rem; padding: 15px 10px;">15 MIN WARM-UP</div>
+        <div class="tile tourney-tile special-tile" id="warmUpSeqBtn" data-val="15">15 MIN WARM-UP</div>
+        <div class="tile special-tile oche57-tile" id="oche57LobbyBtn">OCHE 57</div>
+        <div class="tile special-tile academy-tile hidden" id="academyLobbyBtn">AKADÉMIA</div>
       </div>
     </div>
     <div class="action-area"><button id="enterBtn" class="btn-primary" disabled>GO TO OCHE</button></div>
+  </div>
+
+  <!-- AKADÉMIA DC POPRAD -->
+  <div id="academyView" class="app-container hidden">
+    <button id="academyBackBtn" class="btn-top-corner" style="left: 15px; right: auto;"><span class="x-icon">←</span><span class="x-text" id="t_acadBack">BACK</span></button>
+    <header class="academy-header">
+      <h1 id="t_acadTitle">AKADÉMIA DC POPRAD</h1>
+      <p id="t_acadSub">Špeciálny tréningový režim</p>
+    </header>
+
+    <main class="academy-body">
+      <div id="adminSessionPanel" class="admin-panel hidden">
+        <div class="admin-status-row">
+          <span id="adminStatusDot" class="status-dot"></span>
+          <span id="adminStatusText">KLUBOVÝ TRÉNING: NEAKTÍVNY</span>
+        </div>
+        <button id="btnToggleClubSession" class="btn-admin-toggle">SPUSTIŤ KLUBOVÝ TRÉNING</button>
+      </div>
+
+      <div class="selection-group">
+        <h3 id="t_acadTypeLabel">TYP TRÉNINGU</h3>
+        <div class="tile-grid">
+          <div class="tile acad-type-tile" id="acadTypeClub" data-type="Club">
+            <span id="t_acadClub">KLUBOVÝ</span>
+            <span id="acadClubStatusHint" class="tile-subhint">čaká na trénera</span>
+          </div>
+          <div class="tile acad-type-tile active" id="acadTypeHome" data-type="Home">
+            <span id="t_acadHome">DOMÁCI</span>
+            <span class="tile-subhint" id="t_acadHomeHint">vrátane OCHE 57</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="selection-group">
+        <h3 id="t_acadDurLabel">DĹŽKA TRÉNINGU</h3>
+        <div class="tile-grid">
+          <div class="tile acad-dur-tile active" data-dur="30">30 MIN</div>
+          <div class="tile acad-dur-tile" data-dur="45">45 MIN</div>
+        </div>
+      </div>
+
+      <div class="academy-info-box" id="acadInfoText">
+        Po domácom tréningu nasleduje povinný OCHE 57 SKILL TEST.
+      </div>
+    </main>
+
+    <nav class="action-area">
+      <button id="btnStartAcademy" class="btn-primary">ŠTART TRÉNINGU</button>
+    </nav>
+  </div>
+
+  <!-- AKADÉMIA: VOĽBA PO KLUBOVOM TRÉNINGU -->
+  <div id="academyChoiceView" class="app-container hidden">
+    <header class="academy-header" style="margin-top: 30px;">
+      <h1 id="t_acadDoneTitle">TRÉNING DOKONČENÝ</h1>
+      <p id="t_acadDoneSub">Skvelá práca na čiare! Chceš teraz pridať aj OCHE 57 SKILL TEST?</p>
+    </header>
+    <main class="academy-choice-body">
+      <div class="coach-tip" style="border-color: rgba(223, 177, 91, 0.4);">
+        <span class="coach-tip-label" style="color: var(--gold);">AKADÉMIA DC POPRAD</span>
+        <p id="acadChoiceMeta">Klubový tréning • 30 MIN</p>
+      </div>
+      <div id="acadChoiceMsg" class="save-status-msg"></div>
+    </main>
+    <nav class="controls-vertical">
+      <button id="btnAcadGoJdc" class="btn-primary" style="margin-bottom: 12px;">POKRAČOVAŤ NA OCHE 57</button>
+      <button id="btnAcadSaveNoJdc" class="btn-secondary">ULOŽIŤ BEZ TESTU</button>
+    </nav>
+  </div>
+
+  <!-- OCHE 57 SKILL TEST -->
+  <div id="jdcView" class="app-container hidden">
+    <button id="jdcExitBtn" class="btn-top-corner"><span class="x-icon">✕</span><span class="x-text" id="t_jdcExit">EXIT</span></button>
+    <header class="jdc-header">
+      <div class="jdc-title-bar">OCHE 57 SKILL TEST</div>
+      <div class="jdc-meta-row">
+        <span id="jdcSectionBadge" class="jdc-section-badge">SEKCIA 1: 10–15</span>
+        <span id="jdcDartCounter" class="jdc-dart-counter">1 / 57</span>
+      </div>
+      <div class="jdc-progress-track"><div id="jdcProgressFill" class="jdc-progress-fill"></div></div>
+    </header>
+
+    <main class="jdc-main">
+      <div class="jdc-target-wrap">
+        <div id="jdcTargetHint" class="jdc-target-hint">3 ŠÍPKY NA ČÍSLO</div>
+        <div id="jdcCurrentTarget" class="jdc-current-target">10</div>
+        <div id="jdcRoundSlots" class="jdc-round-slots">
+          <div class="dart-slot" id="slot0">•</div>
+          <div class="dart-slot" id="slot1">•</div>
+          <div class="dart-slot" id="slot2">•</div>
+        </div>
+      </div>
+
+      <div class="jdc-live-score-box">
+        <div class="jdc-total-label" id="t_jdcScoreLabel">SKÓRE</div>
+        <div id="jdcLiveTotal" class="jdc-live-total">0</div>
+        <div class="jdc-mini-splits">
+          <span>10–15: <strong id="jdcLiveS1">0</strong></span>
+          <span>DBL: <strong id="jdcLiveDbl">0/21</strong></span>
+          <span>15–20: <strong id="jdcLiveS3">0</strong></span>
+        </div>
+      </div>
+    </main>
+
+    <nav class="jdc-controls">
+      <div id="jdcNumButtons" class="jdc-btn-grid">
+        <button class="jdc-hit-btn btn-miss" data-hit="MISS">MISS<span>0</span></button>
+        <button class="jdc-hit-btn btn-single" data-hit="S">SINGLE<span id="lblSinglePts">10</span></button>
+        <button class="jdc-hit-btn btn-double" data-hit="D">DOUBLE<span id="lblDoublePts">20</span></button>
+        <button class="jdc-hit-btn btn-triple" data-hit="T">TRIPLE<span id="lblTriplePts">30</span></button>
+      </div>
+      <div id="jdcDblButtons" class="jdc-btn-grid jdc-btn-grid-2 hidden">
+        <button class="jdc-hit-btn btn-miss" data-hit="MISS">MISS<span>0</span></button>
+        <button class="jdc-hit-btn btn-hit-dbl" data-hit="HIT" id="btnJdcDblHit">HIT<span id="lblDblHitPts">+50</span></button>
+      </div>
+      <button id="btnJdcUndo" class="jdc-undo-btn" disabled>↶ UNDO</button>
+    </nav>
+  </div>
+
+  <!-- OCHE 57 VÝSLEDOK -->
+  <div id="jdcResultView" class="app-container hidden">
+    <header class="jdc-header" style="margin-top: 15px;">
+      <div class="jdc-title-bar">OCHE 57 SKILL TEST</div>
+      <h1 id="t_jdcResTitle" class="jdc-res-heading">TEST UKONČENÝ</h1>
+    </header>
+
+    <main class="jdc-result-main">
+      <div id="jdcResTotal" class="jdc-res-score">0</div>
+      <div id="jdcResBadge" class="jdc-badge">ROOKIE</div>
+      <div id="jdcResNextRank" class="jdc-next-rank">+150 do CHALLENGER</div>
+
+      <div class="jdc-stats-grid">
+        <div class="jdc-stat-card">
+          <div class="jdc-stat-lbl">10 – 15</div>
+          <div class="jdc-stat-val" id="resSec1">0</div>
+        </div>
+        <div class="jdc-stat-card">
+          <div class="jdc-stat-lbl">DOUBLES</div>
+          <div class="jdc-stat-val" id="resSec2">0</div>
+          <div class="jdc-stat-sub" id="resDblPct">0/21 (0%)</div>
+        </div>
+        <div class="jdc-stat-card">
+          <div class="jdc-stat-lbl">15 – 20</div>
+          <div class="jdc-stat-val" id="resSec3">0</div>
+        </div>
+        <div class="jdc-stat-card">
+          <div class="jdc-stat-lbl">SHANGHAI</div>
+          <div class="jdc-stat-val" id="resShanghai">0</div>
+        </div>
+      </div>
+
+      <div id="jdcSaveStatus" class="save-status-msg"></div>
+    </main>
+
+    <nav class="action-area">
+      <button id="btnJdcDone" class="btn-primary">DONE</button>
+    </nav>
   </div>
 
   <div id="hintView" class="app-container hidden">
@@ -143,7 +302,7 @@
     </div>
   </div>
 
-    <div id="profileModal" class="app-container hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 100; justify-content: center; align-items: center; padding: 20px; box-sizing: border-box;">
+  <div id="profileModal" class="app-container hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 100; justify-content: center; align-items: center; padding: 20px; box-sizing: border-box;">
     <div class="auth-box" style="background: var(--bg-main); border: 1px solid var(--copper); border-radius: 12px; padding: 25px 20px; width: 100%; max-width: 400px; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.8); box-sizing: border-box; text-align: center;">
       <button id="closeProfileBtn" class="btn-top-corner" style="top: 10px; right: 10px; opacity: 1;"><span class="x-icon" style="color: var(--copper);">✕</span></button>
       
@@ -175,34 +334,33 @@
   </div>
 
   <div id="salesModal" class="app-container hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 100; justify-content: center; align-items: center; padding: 20px; box-sizing: border-box;">
-  <div class="auth-box" style="background: var(--bg-main); border: 1px solid #22c55e; border-radius: 12px; padding: 25px 20px; width: 100%; max-width: 400px; position: relative; box-shadow: 0 10px 30px rgba(34, 197, 94, 0.2); box-sizing: border-box; text-align: center; display: flex; flex-direction: column; align-items: center;">
-    <button id="closeSalesBtn" class="btn-top-corner" style="top: 10px; right: 10px; opacity: 1;"><span class="x-icon" style="color: var(--text-dim);">✕</span></button>
-    
-    <h2 id="t_salesTitle" style="font-family: 'Oswald', sans-serif; color: #22c55e; font-size: clamp(1.2rem, 6.5vw, 1.8rem); margin: 0 0 15px 0; text-transform: uppercase; letter-spacing: 0.5px; width: 100%; white-space: nowrap;">★ OCHE COACH PREMIUM ★</h2>
-    
-    <p id="t_salesSubtitle" style="color: #fff; font-family: 'Roboto', sans-serif; font-size: 1.05rem; line-height: 1.4; margin: 0 0 20px 0; font-weight: 500; width: 100%;">
-      Odomkni všetky časy a hry, dlhodobé štatistiky tréningu a celý svoj potenciál.
-    </p>
+    <div class="auth-box" style="background: var(--bg-main); border: 1px solid #22c55e; border-radius: 12px; padding: 25px 20px; width: 100%; max-width: 400px; position: relative; box-shadow: 0 10px 30px rgba(34, 197, 94, 0.2); box-sizing: border-box; text-align: center; display: flex; flex-direction: column; align-items: center;">
+      <button id="closeSalesBtn" class="btn-top-corner" style="top: 10px; right: 10px; opacity: 1;"><span class="x-icon" style="color: var(--text-dim);">✕</span></button>
+      
+      <h2 id="t_salesTitle" style="font-family: 'Oswald', sans-serif; color: #22c55e; font-size: clamp(1.2rem, 6.5vw, 1.8rem); margin: 0 0 15px 0; text-transform: uppercase; letter-spacing: 0.5px; width: 100%; white-space: nowrap;">★ OCHE COACH PREMIUM ★</h2>
+      
+      <p id="t_salesSubtitle" style="color: #fff; font-family: 'Roboto', sans-serif; font-size: 1.05rem; line-height: 1.4; margin: 0 0 20px 0; font-weight: 500; width: 100%;">
+        Odomkni všetky časy a hry, dlhodobé štatistiky tréningu a celý svoj potenciál.
+      </p>
 
-    <ul style="color: var(--text-dim); font-family: 'Roboto', sans-serif; font-size: 0.95rem; line-height: 1.5; padding-left: 20px; margin-bottom: 25px; width: 100%; box-sizing: border-box; text-align: left;">
-      <li id="t_salesPoint1" style="margin-bottom: 8px;">Prístup k 45, 60, 90 min. blokom a Ultimátnemu režimu</li>
-      <li id="t_salesPoint2" style="margin-bottom: 8px;">Odomknutý najkomplexnejší MIX režim</li>
-      <li id="t_salesPoint3">Podrobné ukladanie histórie a štatistík</li>
-    </ul>
+      <ul style="color: var(--text-dim); font-family: 'Roboto', sans-serif; font-size: 0.95rem; line-height: 1.5; padding-left: 20px; margin-bottom: 25px; width: 100%; box-sizing: border-box; text-align: left;">
+        <li id="t_salesPoint1" style="margin-bottom: 8px;">Prístup k 45, 60, 90 min. blokom a Ultimátnemu režimu</li>
+        <li id="t_salesPoint2" style="margin-bottom: 8px;">Odomknutý najkomplexnejší MIX režim a OCHE 57 SKILL TEST</li>
+        <li id="t_salesPoint3">Podrobné ukladanie histórie a štatistík</li>
+      </ul>
 
-    <div style="background: var(--bg-dark); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 15px 20px; margin: 0 auto 20px auto; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 200px;">
-      <div style="color: #fff; font-family: 'Oswald', sans-serif; font-size: 2.2rem; font-weight: 700; line-height: 1;">9,90 € <span style="font-size: 1.1rem; color: var(--text-dim); font-weight: 400;">/ rok</span></div>
-      <div id="t_salesPriceSub" style="color: var(--text-dim); font-size: 0.85rem; margin-top: 5px;">(Menej ako 0,85 € mesačne)</div>
+      <div style="background: var(--bg-dark); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 15px 20px; margin: 0 auto 20px auto; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 200px;">
+        <div style="color: #fff; font-family: 'Oswald', sans-serif; font-size: 2.2rem; font-weight: 700; line-height: 1;">9,90 € <span style="font-size: 1.1rem; color: var(--text-dim); font-weight: 400;">/ rok</span></div>
+        <div id="t_salesPriceSub" style="color: var(--text-dim); font-size: 0.85rem; margin-top: 5px;">(Menej ako 0,85 € mesačne)</div>
+      </div>
+
+      <button id="btnBuyPremium" class="btn-primary btn-green-primary" style="width: 100%; margin: 0 0 15px 0; font-size: 1.2rem;">ZÍSKAŤ PREMIUM</button>
+      
+      <a href="#" id="btnSalesToProfile" style="color: var(--text-dim); font-family: 'Roboto', sans-serif; text-decoration: underline; font-size: 0.85rem; transition: color 0.2s;">Môj profil / Odhlásiť sa</a>
     </div>
-
-    <button id="btnBuyPremium" class="btn-primary btn-green-primary" style="width: 100%; margin: 0 0 15px 0; font-size: 1.2rem;">ZÍSKAŤ PREMIUM</button>
-    
-    <a href="#" id="btnSalesToProfile" style="color: var(--text-dim); font-family: 'Roboto', sans-serif; text-decoration: underline; font-size: 0.85rem; transition: color 0.2s;">Môj profil / Odhlásiť sa</a>
   </div>
-</div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  
   <script src="script.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
@@ -210,21 +368,18 @@
     }
   </script>  
 
-<div id="pwaInstallModal" class="hidden" style="position: fixed; bottom: 15px; left: 50%; transform: translate(-50%, 0); width: calc(100% - 30px); max-width: 450px; background: var(--bg-dark); z-index: 9999; display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; box-sizing: border-box; border: 1px solid var(--copper); border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.8); transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
-    
-  <div style="display: flex; align-items: center; overflow: hidden; flex-grow: 1;">
-    <img src="https://raw.githubusercontent.com/dcpoprad/dc-poprad-assets/main/OC_logo.png" style="height: 42px; width: 42px; border-radius: 10px; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.5); margin-right: 12px;">
-    
-    <div style="display: flex; flex-direction: column; overflow: hidden;">
-      <h2 id="t_installTitle" style="font-family: 'Roboto', sans-serif; color: #ffffff; font-size: 0.95rem; margin: 0 0 3px 0; font-weight: 700; letter-spacing: 0;">Nainštaluj si appku</h2>
-      <p id="t_installText" style="color: var(--text-dim); font-family: 'Roboto', sans-serif; font-size: 0.8rem; margin: 0;">Pridaj si appku na plochu</p>
+  <div id="pwaInstallModal" class="hidden" style="position: fixed; bottom: 15px; left: 50%; transform: translate(-50%, 0); width: calc(100% - 30px); max-width: 450px; background: var(--bg-dark); z-index: 9999; display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; box-sizing: border-box; border: 1px solid var(--copper); border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.8); transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
+    <div style="display: flex; align-items: center; overflow: hidden; flex-grow: 1;">
+      <img src="https://raw.githubusercontent.com/dcpoprad/dc-poprad-assets/main/OC_logo.png" style="height: 42px; width: 42px; border-radius: 10px; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.5); margin-right: 12px;">
+      <div style="display: flex; flex-direction: column; overflow: hidden;">
+        <h2 id="t_installTitle" style="font-family: 'Roboto', sans-serif; color: #ffffff; font-size: 0.95rem; margin: 0 0 3px 0; font-weight: 700; letter-spacing: 0;">Nainštaluj si appku</h2>
+        <p id="t_installText" style="color: var(--text-dim); font-family: 'Roboto', sans-serif; font-size: 0.8rem; margin: 0;">Pridaj si appku na plochu</p>
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; flex-shrink: 0; margin-left: 10px;">
+      <button id="btnInstallConfirm" style="background-color: var(--color-red); color: #ffffff; border: none; border-radius: 8px; padding: 8px 14px; font-family: 'Roboto', sans-serif; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: opacity 0.2s;">INSTALL</button>
+      <button id="closeInstallBtn" style="background: none; border: none; color: var(--text-dim); font-size: 0.9rem; cursor: pointer; padding: 5px 0 5px 12px; display: flex; align-items: center; justify-content: center; opacity: 0.7; transition: opacity 0.2s;">✕</button>
     </div>
   </div>
-
-  <div style="display: flex; align-items: center; flex-shrink: 0; margin-left: 10px;">
-    <button id="btnInstallConfirm" style="background-color: var(--color-red); color: #ffffff; border: none; border-radius: 8px; padding: 8px 14px; font-family: 'Roboto', sans-serif; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: opacity 0.2s;">INSTALL</button>
-    <button id="closeInstallBtn" style="background: none; border: none; color: var(--text-dim); font-size: 0.9rem; cursor: pointer; padding: 5px 0 5px 12px; display: flex; align-items: center; justify-content: center; opacity: 0.7; transition: opacity 0.2s;">✕</button>
-  </div>
-</div>
 </body>
 </html>
