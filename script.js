@@ -5,6 +5,43 @@ supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
 
 let currentUserProfile = null; 
 
+// --- STAV AKADÉMIE A OCHE 57 ---
+let isAcademyMode = false;
+let academyTrainingType = 'Home'; // 'Club' alebo 'Home'
+let academyDuration = 30; // 30 alebo 45
+let activeClubSessionId = null;
+
+let jdcContext = 'standalone'; // 'standalone' (jdc_logs) alebo 'academy' (academy_logs)
+let jdcHistory = [];
+
+// 57-šípková sekvencia (18 + 21 + 18)
+const JDC_STEPS = [];
+[10, 11, 12, 13, 14, 15].forEach((num, rIdx) => {
+    for (let d = 0; d < 3; d++) {
+        JDC_STEPS.push({ section: 1, label: String(num), num, dartInRound: d, roundKey: `s1_${rIdx}`, isDouble: false, isBull: false });
+    }
+});
+for (let n = 1; n <= 20; n++) {
+    JDC_STEPS.push({ section: 2, label: `D${n}`, num: n, dartInRound: 0, roundKey: `d_${n}`, isDouble: true, isBull: false, hitPoints: 50 });
+}
+JDC_STEPS.push({ section: 2, label: 'BULL', num: 50, dartInRound: 0, roundKey: 'd_bull', isDouble: true, isBull: true, hitPoints: 100 });
+[15, 16, 17, 18, 19, 20].forEach((num, rIdx) => {
+    for (let d = 0; d < 3; d++) {
+        JDC_STEPS.push({ section: 3, label: String(num), num, dartInRound: d, roundKey: `s3_${rIdx}`, isDouble: false, isBull: false });
+    }
+});
+
+const OCHE57_RANKS = [
+    { min: 0,    max: 149,  name: 'ROOKIE',     color: '#94a3b8', bg: 'rgba(148,163,184,0.12)' },
+    { min: 150,  max: 299,  name: 'CHALLENGER', color: '#f8fafc', bg: 'rgba(248,250,252,0.12)' },
+    { min: 300,  max: 449,  name: 'CLUB',       color: '#22c55e', bg: 'rgba(34,197,94,0.14)' },
+    { min: 450,  max: 599,  name: 'COMPETITOR', color: '#38bdf8', bg: 'rgba(56,189,248,0.14)' },
+    { min: 600,  max: 699,  name: 'COUNTY',     color: '#a855f7', bg: 'rgba(168,85,247,0.15)' },
+    { min: 700,  max: 849,  name: 'PRO',        color: '#ef4444', bg: 'rgba(239,68,68,0.15)' },
+    { min: 850,  max: 1249, name: 'ELITE',      color: '#d5b39a', bg: 'rgba(213,179,154,0.16)' },
+    { min: 1250, max: 9999, name: 'MASTER',     color: '#dfb15b', bg: 'rgba(223,177,91,0.2)', glow: true }
+];
+
 // --- AUTOMATICKÉ NAČÍTANIE PROFILU PRI PRIHLÁSENÍ ---
 supabase.auth.onAuthStateChange(async (event, session) => {
     if (session && session.user) {
@@ -35,7 +72,7 @@ let TIME_MULTIPLIER = 1;
 const dict = {
     EN: { 
         welcomeTitle: "WELCOME TO OCHE COACH", welcomeText: "This is your pure, zen training tool. No counting, no scoring, no pressure. Just you, the board, and the time flowing.", 
-        btnUnderstand: "30-MIN FREE TRIAL", duration: "DURATION", focus: "FOCUS", tournament: "TOURNAMENT", 
+        btnUnderstand: "30-MIN FREE TRIAL", duration: "DURATION", focus: "FOCUS", tournament: "SPECIAL", 
         btnGoToOche: "GO TO OCHE", back: "BACK", exit: "EXIT", btnChange: "CHANGE", btnGameOn: "GAME ON!", 
         btnPause: "|| PAUSE", btnResume: "► RESUME", btnNextBlock: "NEXT BLOCK", btnDone: "DONE", 
         coachTip: "Take a short break between blocks. Switch off your focus, hydrate, and rest your arm. Matches take about 10-20 minutes, so it's important to practice resting and restarting your concentration.", 
@@ -51,18 +88,35 @@ const dict = {
         profWeek: "This week", profMonth: "This month", profTotal: "Total", profRemains: "Remaining: ", profDaysTxt: " days", profExpired: "Expired", profLogOut: "Log out", profFree: "FREE ACCOUNT", profUpgrade: "Upgrade to unlock",
         salesSubtitle: "Unlock all times and games, long-term training stats, and your full potential.",
         salesP1: "Access to 45, 60, 90 min blocks and Ultimate mode",
-        salesP2: "Unlock the most comprehensive MIX mode",
+        salesP2: "Unlock the comprehensive MIX mode & OCHE 57 SKILL TEST",
         salesP3: "Detailed history and statistics tracking",
         salesPriceSub: "(Less than 0.85 € per month)",
         btnBuy: "GET PREMIUM",
         salesToProfile: "My profile / Log out",
         installTitle: "Install Oche Coach",
         installText: "Add app to home screen",
-        btnInstall: "INSTALL"
+        btnInstall: "INSTALL",
+        // Academy & OCHE 57
+        acadLobby: "ACADEMY", acadTitle: "ACADEMY DC POPRAD", acadSub: "Youth training program",
+        acadTypeLabel: "TRAINING TYPE", acadClub: "CLUB", acadHome: "HOME", acadHomeHint: "includes OCHE 57",
+        acadClubWait: "waiting for coach", acadClubLive: "session active",
+        acadDurLabel: "DURATION", btnStartAcad: "START TRAINING",
+        acadInfoHome: "Mandatory OCHE 57 SKILL TEST follows after home training.",
+        acadInfoClub: "After club training you can run OCHE 57 SKILL TEST or save attendance.",
+        adminActive: "CLUB SESSION: ACTIVE", adminInactive: "CLUB SESSION: INACTIVE",
+        btnStartSession: "START CLUB SESSION", btnStopSession: "END CLUB SESSION",
+        acadDoneTitle: "TRAINING COMPLETE", acadDoneSub: "Great work at the oche! Do you want to add OCHE 57 SKILL TEST?",
+        btnAcadGoJdc: "CONTINUE TO OCHE 57", btnAcadSaveNoJdc: "SAVE WITHOUT TEST",
+        jdcSec1: "SECTION 1: 10–15", jdcSec2: "SECTION 2: DOUBLES", jdcSec3: "SECTION 3: 15–20",
+        jdcHint3: "3 DARTS AT NUMBER", jdcHint1: "1 DART AT DOUBLE (+50)", jdcHintBull: "1 DART AT RED BULL (+100)",
+        jdcScoreLabel: "SCORE", jdcResTitle: "TEST COMPLETE",
+        jdcNextRank: "pts to", jdcMaxRank: "TOP RANK ACHIEVED!",
+        savingDb: "Saving result...", savedDb: "✓ Saved to database", saveErrDb: "Save error: ",
+        confirmExitJdc: "Exit OCHE 57 SKILL TEST? Current progress will be lost."
     },
     SK: { 
         welcomeTitle: "VITAJ V OCHE COACH", welcomeText: "Toto je tvoj tréner na čiare. Bez zapisovania, bez hodnotenia, žiaden tlak. Len ty, šípky, terč a plynúci čas.", 
-        btnUnderstand: "30-MIN FREE TRIAL", duration: "DURATION", focus: "FOCUS", tournament: "TOURNAMENT", 
+        btnUnderstand: "30-MIN FREE TRIAL", duration: "DURATION", focus: "FOCUS", tournament: "SPECIAL", 
         btnGoToOche: "GO TO OCHE", back: "BACK", exit: "EXIT", btnChange: "CHANGE", btnGameOn: "GAME ON!", 
         btnPause: "|| PAUSE", btnResume: "► RESUME", btnNextBlock: "NEXT BLOCK", btnDone: "DONE", 
         coachTip: "Medzi blokmi si daj krátku pauzu. Vypni sústredenie, napi sa a zves ruky. Zápasy trvajú cca 10-20 minút, preto je dôležité trénovať aj oddych a reštart koncentrácie.", 
@@ -78,14 +132,31 @@ const dict = {
         profWeek: "Tento týždeň", profMonth: "Tento mesiac", profTotal: "Celkovo", profRemains: "Zostáva: ", profDaysTxt: " dní", profExpired: "Vypršalo", profLogOut: "Odhlásiť sa", profFree: "BEZPLATNÉ KONTO", profUpgrade: "Získaj Premium",
         salesSubtitle: "Odomkni všetky časy a hry, dlhodobé štatistiky tréningu a celý svoj potenciál.",
         salesP1: "Prístup k 45, 60, 90 min. blokom a Ultimátnemu režimu",
-        salesP2: "Odomknutý najkomplexnejší MIX režim",
+        salesP2: "Odomknutý najkomplexnejší MIX režim a OCHE 57 SKILL TEST",
         salesP3: "Podrobné ukladanie histórie a štatistík",
         salesPriceSub: "(Menej ako 0,85 € mesačne)",
         btnBuy: "ZÍSKAŤ PREMIUM",
         salesToProfile: "Môj profil / Odhlásiť sa",
         installTitle: "Nainštaluj si appku",
         installText: "Pridaj si appku na plochu",
-        btnInstall: "INSTALL"
+        btnInstall: "INSTALL",
+        // Academy & OCHE 57
+        acadLobby: "AKADÉMIA", acadTitle: "AKADÉMIA DC POPRAD", acadSub: "Mládežnícky tréningový režim",
+        acadTypeLabel: "TYP TRÉNINGU", acadClub: "KLUBOVÝ", acadHome: "DOMÁCI", acadHomeHint: "vrátane OCHE 57",
+        acadClubWait: "čaká na trénera", acadClubLive: "tréning aktívny",
+        acadDurLabel: "DĹŽKA TRÉNINGU", btnStartAcad: "ŠTART TRÉNINGU",
+        acadInfoHome: "Po domácom tréningu nasleduje povinný OCHE 57 SKILL TEST.",
+        acadInfoClub: "Po klubovom tréningu môžeš spustiť OCHE 57 SKILL TEST alebo uložiť účasť.",
+        adminActive: "KLUBOVÝ TRÉNING: AKTÍVNY", adminInactive: "KLUBOVÝ TRÉNING: NEAKTÍVNY",
+        btnStartSession: "SPUSTIŤ KLUBOVÝ TRÉNING", btnStopSession: "UKONČIŤ KLUBOVÝ TRÉNING",
+        acadDoneTitle: "TRÉNING DOKONČENÝ", acadDoneSub: "Skvelá práca na čiare! Chceš teraz pridať aj OCHE 57 SKILL TEST?",
+        btnAcadGoJdc: "POKRAČOVAŤ NA OCHE 57", btnAcadSaveNoJdc: "ULOŽIŤ BEZ TESTU",
+        jdcSec1: "SEKCIA 1: 10–15", jdcSec2: "SEKCIA 2: DOUBLES", jdcSec3: "SEKCIA 3: 15–20",
+        jdcHint3: "3 ŠÍPKY NA ČÍSLO", jdcHint1: "1 ŠÍPKA NA DOUBLE (+50)", jdcHintBull: "1 ŠÍPKA NA ČERVENÝ BULL (+100)",
+        jdcScoreLabel: "SKÓRE", jdcResTitle: "TEST UKONČENÝ",
+        jdcNextRank: "bodov do", jdcMaxRank: "MAXIMÁLNY STUPEŇ!",
+        savingDb: "Ukladám výsledok...", savedDb: "✓ Uložené do databázy", saveErrDb: "Chyba ukladania: ",
+        confirmExitJdc: "Ukončiť OCHE 57 SKILL TEST? Aktuálny progres sa stratí."
     }
 };
 
@@ -93,7 +164,7 @@ let gamesDB = { Singles: [], Scoring: [], Doubles: [], Checkouts: [], Mix: [], T
 let isDbLoaded = false;
 const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQlZbjJjH1cgIPJAB_dythYDtgd4joUx6ujzPBQUK_VSe3OhSEzzUvLNzOGGA6_EBuuqWd22KJMuKzC/pub?output=csv";
 
-// --- WAKE LOCK API (ZABRÁNI ZHASNUTIU DISPLEJA) ---
+// --- WAKE LOCK API ---
 let wakeLock = null;
 async function requestWakeLock() {
   try {
@@ -106,9 +177,7 @@ async function requestWakeLock() {
 }
 function releaseWakeLock() {
   if (wakeLock !== null) {
-    wakeLock.release().then(() => {
-      wakeLock = null;
-    });
+    wakeLock.release().then(() => { wakeLock = null; });
   }
 }
 document.addEventListener('visibilitychange', async () => {
@@ -120,34 +189,50 @@ document.addEventListener('visibilitychange', async () => {
 document.addEventListener('DOMContentLoaded', () => { applyLanguage(); checkOnboarding(); setupEventListeners(); applyFreemiumLocks(); });
 
 function applyLanguage() {
-    document.getElementById('t_welcomeTitle').innerText = dict[currentLang].welcomeTitle; 
-    document.getElementById('t_welcomeText').innerText = dict[currentLang].welcomeText;
-    document.getElementById('btnUnderstand').innerText = dict[currentLang].btnUnderstand; 
-    document.getElementById('t_duration').innerText = dict[currentLang].duration;
-    document.getElementById('t_focus').innerText = dict[currentLang].focus; 
-    document.getElementById('t_tournament').innerText = dict[currentLang].tournament;
-    document.getElementById('enterBtn').innerText = dict[currentLang].btnGoToOche; 
-    document.getElementById('t_back').innerText = dict[currentLang].back;
-    document.getElementById('t_exit').innerText = dict[currentLang].exit; 
-    document.getElementById('btnChangeGame').innerText = dict[currentLang].btnChange;
-    document.getElementById('hintReadyBtn').innerText = dict[currentLang].btnGameOn;
+    const d = dict[currentLang];
+    document.getElementById('t_welcomeTitle').innerText = d.welcomeTitle; 
+    document.getElementById('t_welcomeText').innerText = d.welcomeText;
+    document.getElementById('btnUnderstand').innerText = d.btnUnderstand; 
+    document.getElementById('t_duration').innerText = d.duration;
+    document.getElementById('t_focus').innerText = d.focus; 
+    document.getElementById('t_tournament').innerText = d.tournament;
+    document.getElementById('enterBtn').innerText = d.btnGoToOche; 
+    document.getElementById('t_back').innerText = d.back;
+    document.getElementById('t_exit').innerText = d.exit; 
+    document.getElementById('btnChangeGame').innerText = d.btnChange;
+    document.getElementById('hintReadyBtn').innerText = d.btnGameOn;
     
-    if(document.getElementById('t_coachTipText')) document.getElementById('t_coachTipText').innerText = dict[currentLang].coachTip;
+    if(document.getElementById('t_coachTipText')) document.getElementById('t_coachTipText').innerText = d.coachTip;
+    if(document.getElementById('t_summaryQuote')) document.getElementById('t_summaryQuote').innerText = (selectedFocus === 'Tournament') ? d.tourneyQuote : d.summaryQuote;
+    if(document.getElementById('t_statsWeek')) document.getElementById('t_statsWeek').innerText = d.statsWeek + ":";
+    if(document.getElementById('t_statsMonth')) document.getElementById('t_statsMonth').innerText = d.statsMonth + ":";
+    if(document.getElementById('btnDone')) document.getElementById('btnDone').innerText = d.btnDone;
+    if(document.getElementById('btnJdcDone')) document.getElementById('btnJdcDone').innerText = d.btnDone;
+    if(document.getElementById('regPasswordConfirm')) document.getElementById('regPasswordConfirm').placeholder = d.phPassConf;
+    if(document.getElementById('btnShowReset')) document.getElementById('btnShowReset').innerText = d.forgotPass;
+    if(document.getElementById('btnResetSubmit')) document.getElementById('btnResetSubmit').innerText = d.btnReset;
 
-    if(document.getElementById('t_summaryQuote')) {
-        document.getElementById('t_summaryQuote').innerText = (selectedFocus === 'Tournament') ? dict[currentLang].tourneyQuote : dict[currentLang].summaryQuote;
-    }
-    if(document.getElementById('t_seq')) document.getElementById('t_seq').innerText = dict[currentLang].seqText;
-    if(document.getElementById('t_free')) document.getElementById('t_free').innerText = dict[currentLang].freeText;
-    if(document.getElementById('t_statsWeek')) document.getElementById('t_statsWeek').innerText = dict[currentLang].statsWeek + ":";
-    if(document.getElementById('t_statsMonth')) document.getElementById('t_statsMonth').innerText = dict[currentLang].statsMonth + ":";
-    if(document.getElementById('btnDone')) document.getElementById('btnDone').innerText = dict[currentLang].btnDone;
-    if(document.getElementById('regPasswordConfirm')) document.getElementById('regPasswordConfirm').placeholder = dict[currentLang].phPassConf;
-    if(document.getElementById('btnShowReset')) document.getElementById('btnShowReset').innerText = dict[currentLang].forgotPass;
-    if(document.getElementById('btnResetSubmit')) document.getElementById('btnResetSubmit').innerText = dict[currentLang].btnReset;
+    // Academy & OCHE 57 preklady
+    if(document.getElementById('academyLobbyBtn')) document.getElementById('academyLobbyBtn').innerText = d.acadLobby;
+    if(document.getElementById('t_acadBack')) document.getElementById('t_acadBack').innerText = d.back;
+    if(document.getElementById('t_acadTitle')) document.getElementById('t_acadTitle').innerText = d.acadTitle;
+    if(document.getElementById('t_acadSub')) document.getElementById('t_acadSub').innerText = d.acadSub;
+    if(document.getElementById('t_acadTypeLabel')) document.getElementById('t_acadTypeLabel').innerText = d.acadTypeLabel;
+    if(document.getElementById('t_acadClub')) document.getElementById('t_acadClub').innerText = d.acadClub;
+    if(document.getElementById('t_acadHome')) document.getElementById('t_acadHome').innerText = d.acadHome;
+    if(document.getElementById('t_acadHomeHint')) document.getElementById('t_acadHomeHint').innerText = d.acadHomeHint;
+    if(document.getElementById('t_acadDurLabel')) document.getElementById('t_acadDurLabel').innerText = d.acadDurLabel;
+    if(document.getElementById('btnStartAcademy')) document.getElementById('btnStartAcademy').innerText = d.btnStartAcad;
+    if(document.getElementById('t_acadDoneTitle')) document.getElementById('t_acadDoneTitle').innerText = d.acadDoneTitle;
+    if(document.getElementById('t_acadDoneSub')) document.getElementById('t_acadDoneSub').innerText = d.acadDoneSub;
+    if(document.getElementById('btnAcadGoJdc')) document.getElementById('btnAcadGoJdc').innerText = d.btnAcadGoJdc;
+    if(document.getElementById('btnAcadSaveNoJdc')) document.getElementById('btnAcadSaveNoJdc').innerText = d.btnAcadSaveNoJdc;
+    if(document.getElementById('t_jdcExit')) document.getElementById('t_jdcExit').innerText = d.exit;
+    if(document.getElementById('t_jdcScoreLabel')) document.getElementById('t_jdcScoreLabel').innerText = d.jdcScoreLabel;
+    if(document.getElementById('t_jdcResTitle')) document.getElementById('t_jdcResTitle').innerText = d.jdcResTitle;
 
     let isUlt = selectedTime === 180;
-    if(document.getElementById('t_summaryTitle')) document.getElementById('t_summaryTitle').innerText = isUlt ? dict[currentLang].ultimateTitle : dict[currentLang].summaryTitle;
+    if(document.getElementById('t_summaryTitle')) document.getElementById('t_summaryTitle').innerText = isUlt ? d.ultimateTitle : d.summaryTitle;
 
     if(selectedFocus && selectedTime) {
         let dynText = currentLang === 'EN' ? `Great ${selectedTime}-minute session focused on ${selectedFocus.toUpperCase()}!` : `Skvelá ${selectedTime}-minútovka zameraná na ${selectedFocus.toUpperCase()}!`;
@@ -156,33 +241,34 @@ function applyLanguage() {
         if(document.getElementById('summaryDynamicText')) document.getElementById('summaryDynamicText').innerText = dynText;
     }
 
-    if(document.getElementById('t_installTitle')) document.getElementById('t_installTitle').innerText = dict[currentLang].installTitle;
-    if(document.getElementById('t_installText')) document.getElementById('t_installText').innerText = dict[currentLang].installText;
-    if(document.getElementById('btnInstallConfirm')) document.getElementById('btnInstallConfirm').innerText = dict[currentLang].btnInstall;
+    if(document.getElementById('t_installTitle')) document.getElementById('t_installTitle').innerText = d.installTitle;
+    if(document.getElementById('t_installText')) document.getElementById('t_installText').innerText = d.installText;
+    if(document.getElementById('btnInstallConfirm')) document.getElementById('btnInstallConfirm').innerText = d.btnInstall;
 
-    if(document.getElementById('tabLogin')) document.getElementById('tabLogin').innerText = dict[currentLang].tabLogin;
-    if(document.getElementById('tabRegister')) document.getElementById('tabRegister').innerText = dict[currentLang].tabReg;
-    if(document.getElementById('btnLoginSubmit')) document.getElementById('btnLoginSubmit').innerText = dict[currentLang].btnLogin;
-    if(document.getElementById('btnRegSubmit')) document.getElementById('btnRegSubmit').innerText = dict[currentLang].btnReg;
+    if(document.getElementById('tabLogin')) document.getElementById('tabLogin').innerText = d.tabLogin;
+    if(document.getElementById('tabRegister')) document.getElementById('tabRegister').innerText = d.tabReg;
+    if(document.getElementById('btnLoginSubmit')) document.getElementById('btnLoginSubmit').innerText = d.btnLogin;
+    if(document.getElementById('btnRegSubmit')) document.getElementById('btnRegSubmit').innerText = d.btnReg;
     
-    if(document.getElementById('loginEmail')) document.getElementById('loginEmail').placeholder = dict[currentLang].phEmail;
-    if(document.getElementById('loginPassword')) document.getElementById('loginPassword').placeholder = dict[currentLang].phPass;
-    if(document.getElementById('regFirstName')) document.getElementById('regFirstName').placeholder = dict[currentLang].phFName;
-    if(document.getElementById('regLastName')) document.getElementById('regLastName').placeholder = dict[currentLang].phLName;
-    if(document.getElementById('regEmail')) document.getElementById('regEmail').placeholder = dict[currentLang].phEmail;
-    if(document.getElementById('regPassword')) document.getElementById('regPassword').placeholder = dict[currentLang].phPass;
+    if(document.getElementById('loginEmail')) document.getElementById('loginEmail').placeholder = d.phEmail;
+    if(document.getElementById('loginPassword')) document.getElementById('loginPassword').placeholder = d.phPass;
+    if(document.getElementById('regFirstName')) document.getElementById('regFirstName').placeholder = d.phFName;
+    if(document.getElementById('regLastName')) document.getElementById('regLastName').placeholder = d.phLName;
+    if(document.getElementById('regEmail')) document.getElementById('regEmail').placeholder = d.phEmail;
+    if(document.getElementById('regPassword')) document.getElementById('regPassword').placeholder = d.phPass;
 
-    if(document.getElementById('t_salesSubtitle')) document.getElementById('t_salesSubtitle').innerText = dict[currentLang].salesSubtitle;
-    if(document.getElementById('t_salesPoint1')) document.getElementById('t_salesPoint1').innerText = dict[currentLang].salesP1;
-    if(document.getElementById('t_salesPoint2')) document.getElementById('t_salesPoint2').innerText = dict[currentLang].salesP2;
-    if(document.getElementById('t_salesPoint3')) document.getElementById('t_salesPoint3').innerText = dict[currentLang].salesP3;
-    if(document.getElementById('t_salesPriceSub')) document.getElementById('t_salesPriceSub').innerText = dict[currentLang].salesPriceSub;
-    if(document.getElementById('btnBuyPremium')) document.getElementById('btnBuyPremium').innerText = dict[currentLang].btnBuy;
+    if(document.getElementById('t_salesSubtitle')) document.getElementById('t_salesSubtitle').innerText = d.salesSubtitle;
+    if(document.getElementById('t_salesPoint1')) document.getElementById('t_salesPoint1').innerText = d.salesP1;
+    if(document.getElementById('t_salesPoint2')) document.getElementById('t_salesPoint2').innerText = d.salesP2;
+    if(document.getElementById('t_salesPoint3')) document.getElementById('t_salesPoint3').innerText = d.salesP3;
+    if(document.getElementById('t_salesPriceSub')) document.getElementById('t_salesPriceSub').innerText = d.salesPriceSub;
+    if(document.getElementById('btnBuyPremium')) document.getElementById('btnBuyPremium').innerText = d.btnBuy;
 
     if (document.getElementById('btnSalesToProfile')) {
-        document.getElementById('btnSalesToProfile').innerText = currentUserProfile ? dict[currentLang].salesToProfile : (currentLang === 'EN' ? "Already have an account? Log in" : "Už máš účet? Prihlás sa");
+        document.getElementById('btnSalesToProfile').innerText = currentUserProfile ? d.salesToProfile : (currentLang === 'EN' ? "Already have an account? Log in" : "Už máš účet? Prihlás sa");
     }
 
+    updateAcademyUI();
     updateMainBtnText();
 }
 
@@ -199,12 +285,20 @@ function checkOnboarding() {
     const infoBtn = document.getElementById('infoToggle');
     const skipOnboarding = currentUserProfile && (currentUserProfile.is_premium || currentUserProfile.is_dc_junior || currentUserProfile.is_admin);
 
-    if (skipOnboarding) {
-        document.getElementById('onboardingView').classList.add('hidden');
-        document.getElementById('lobbyView').classList.remove('hidden');
-    } else {
-        document.getElementById('onboardingView').classList.remove('hidden');
-        document.getElementById('lobbyView').classList.add('hidden');
+    const anySpecialOpen = !document.getElementById('academyView').classList.contains('hidden') ||
+                           !document.getElementById('jdcView').classList.contains('hidden') ||
+                           !document.getElementById('jdcResultView').classList.contains('hidden') ||
+                           !document.getElementById('timerView').classList.contains('hidden') ||
+                           !document.getElementById('hintView').classList.contains('hidden');
+
+    if (!anySpecialOpen) {
+        if (skipOnboarding) {
+            document.getElementById('onboardingView').classList.add('hidden');
+            document.getElementById('lobbyView').classList.remove('hidden');
+        } else {
+            document.getElementById('onboardingView').classList.remove('hidden');
+            document.getElementById('lobbyView').classList.add('hidden');
+        }
     }
 
     if (infoBtn) {
@@ -249,27 +343,23 @@ function showDevToast(message) {
     if (!toast) {
         toast = document.createElement('div');
         toast.id = 'devToast';
-        toast.style.cssText = "position:fixed; top:50%; left:50%; transform:translate(-50%, -50%); background:rgba(0,0,0,0.9); border:2px solid var(--gold); color:var(--gold); padding:15px 25px; border-radius:10px; font-family:'Oswald',sans-serif; font-size:1.2rem; z-index:9999; text-transform:uppercase; letter-spacing:1px; box-shadow:0 0 20px rgba(223,177,91,0.5); pointer-events:none; transition:opacity 0.3s ease;";
+        toast.style.cssText = "position:fixed; top:50%; left:50%; transform:translate(-50%, -50%); background:rgba(0,0,0,0.92); border:2px solid var(--gold); color:var(--gold); padding:15px 25px; border-radius:10px; font-family:'Oswald',sans-serif; font-size:1.2rem; z-index:9999; text-transform:uppercase; letter-spacing:1px; box-shadow:0 0 20px rgba(223,177,91,0.5); pointer-events:none; transition:opacity 0.3s ease;";
         document.body.appendChild(toast);
     }
     toast.innerText = message;
     toast.style.opacity = '1';
-    setTimeout(() => { toast.style.opacity = '0'; }, 2000);
+    setTimeout(() => { toast.style.opacity = '0'; }, 1800);
 }
 
 function saveAndGetStats(mins) {
     const isPremium = currentUserProfile && currentUserProfile.is_premium;
-    
-    if (!isPremium) {
-        return { w: "★ PREMIUM ★", m: "★ PREMIUM ★" };
-    }
+    if (!isPremium) return { w: "★ PREMIUM ★", m: "★ PREMIUM ★" };
 
     let history = JSON.parse(localStorage.getItem('ocheCoach_history')) || [];
     let now = new Date().getTime();
     if(mins > 0) { 
         history.push({ts: now, m: mins}); 
         localStorage.setItem('ocheCoach_history', JSON.stringify(history)); 
-        
         if (currentUserProfile) {
             supabase.from('training_logs').insert([
                 { player_id: currentUserProfile.id, duration: mins, focus: selectedFocus || 'General' }
@@ -300,7 +390,6 @@ function showSummary() {
     const isPremium = currentUserProfile && currentUserProfile.is_premium;
     
     document.getElementById('t_summaryTitle').style.color = isUlt ? 'var(--gold)' : 'var(--copper)';
-    
     const weekEl = document.getElementById('statWeekVal');
     const monthEl = document.getElementById('statMonthVal');
     const infoBtn = document.getElementById('infoToggle');
@@ -323,15 +412,33 @@ function showSummary() {
     }
     
     applyLanguage();
-    
     document.getElementById('summaryView').classList.remove('hidden');
     document.getElementById('langToggle').classList.remove('hidden'); 
     document.getElementById('infoToggle').classList.remove('hidden');
 }
 
+function handleTrainingCompleted() {
+    releaseWakeLock();
+    if (timerId) { clearInterval(timerId); timerId = null; }
+
+    if (isAcademyMode) {
+        document.querySelectorAll('.app-container').forEach(el => el.classList.add('hidden'));
+        if (academyTrainingType === 'Home') {
+            startOche57('academy');
+        } else {
+            document.getElementById('acadChoiceMeta').innerText = `${dict[currentLang].acadClub} • ${academyDuration} MIN`;
+            document.getElementById('acadChoiceMsg').innerText = "";
+            document.getElementById('academyChoiceView').classList.remove('hidden');
+        }
+    } else {
+        showSummary();
+    }
+}
+
 function resetToLobby() {
     releaseWakeLock();
     if (timerId) { clearInterval(timerId); timerId = null; }
+    isAcademyMode = false;
     document.querySelectorAll('.app-container').forEach(el => el.classList.add('hidden')); 
     document.getElementById('lobbyView').classList.remove('hidden');
     document.getElementById('langToggle').classList.remove('hidden'); 
@@ -339,7 +446,10 @@ function resetToLobby() {
     document.getElementById('timerDisplay').classList.remove('hidden');
     if(document.getElementById('coachTipBox')) { document.getElementById('coachTipBox').classList.add('invisible'); document.getElementById('coachTipBox').classList.remove('hidden'); }
     if(document.getElementById('completionRing')) { document.getElementById('completionRing').classList.add('hidden'); document.getElementById('completionRing').classList.remove('ring-animate'); }
-    selectedTime = null; selectedFocus = null; currentState = 'READY'; document.querySelectorAll('.tile').forEach(t => t.classList.remove('active')); document.getElementById('enterBtn').setAttribute('disabled', 'true'); updateTimerUI();
+    selectedTime = null; selectedFocus = null; currentState = 'READY';
+    document.querySelectorAll('#lobbyView .tile').forEach(t => t.classList.remove('active'));
+    document.getElementById('enterBtn').setAttribute('disabled', 'true');
+    updateTimerUI();
     
     const infoBtn = document.getElementById('infoToggle');
     if (infoBtn && (!currentUserProfile || !currentUserProfile.is_premium)) {
@@ -348,10 +458,373 @@ function resetToLobby() {
         infoBtn.style.borderColor = "";
         infoBtn.style.fontWeight = "";
     }
-    
     applyFreemiumLocks();
 }
 
+// ==========================================
+// --- MODUL AKADÉMIA DC POPRAD ---
+// ==========================================
+async function openAcademyView() {
+    document.querySelectorAll('.app-container').forEach(el => el.classList.add('hidden'));
+    document.getElementById('academyView').classList.remove('hidden');
+    document.getElementById('langToggle').classList.add('hidden');
+    document.getElementById('infoToggle').classList.add('hidden');
+
+    const adminPanel = document.getElementById('adminSessionPanel');
+    if (currentUserProfile && currentUserProfile.is_admin) {
+        adminPanel.classList.remove('hidden');
+    } else {
+        adminPanel.classList.add('hidden');
+    }
+
+    await refreshClubSession();
+}
+
+async function refreshClubSession() {
+    try {
+        const { data, error } = await supabase
+            .from('club_sessions')
+            .select('id, is_active, started_at')
+            .eq('is_active', true)
+            .order('started_at', { ascending: false })
+            .limit(1);
+
+        if (!error && data && data.length > 0) {
+            activeClubSessionId = data[0].id;
+        } else {
+            activeClubSessionId = null;
+        }
+    } catch (e) {
+        console.error("Chyba načítania club_sessions:", e);
+        activeClubSessionId = null;
+    }
+
+    if (!activeClubSessionId && academyTrainingType === 'Club') {
+        academyTrainingType = 'Home';
+    }
+    updateAcademyUI();
+}
+
+function updateAcademyUI() {
+    const d = dict[currentLang];
+    const dot = document.getElementById('adminStatusDot');
+    const stText = document.getElementById('adminStatusText');
+    const toggleBtn = document.getElementById('btnToggleClubSession');
+    const clubTile = document.getElementById('acadTypeClub');
+    const homeTile = document.getElementById('acadTypeHome');
+    const clubHint = document.getElementById('acadClubStatusHint');
+    const infoBox = document.getElementById('acadInfoText');
+
+    if (!clubTile) return;
+
+    if (activeClubSessionId) {
+        if (dot) dot.classList.add('active');
+        if (stText) stText.innerText = d.adminActive;
+        if (toggleBtn) { toggleBtn.innerText = d.btnStopSession; toggleBtn.classList.add('stop-mode'); }
+        clubTile.classList.remove('disabled');
+        if (clubHint) clubHint.innerText = d.acadClubLive;
+    } else {
+        if (dot) dot.classList.remove('active');
+        if (stText) stText.innerText = d.adminInactive;
+        if (toggleBtn) { toggleBtn.innerText = d.btnStartSession; toggleBtn.classList.remove('stop-mode'); }
+        clubTile.classList.add('disabled');
+        if (clubHint) clubHint.innerText = d.acadClubWait;
+    }
+
+    clubTile.classList.toggle('active', academyTrainingType === 'Club' && !!activeClubSessionId);
+    homeTile.classList.toggle('active', academyTrainingType === 'Home' || !activeClubSessionId);
+
+    if (infoBox) {
+        infoBox.innerText = (academyTrainingType === 'Club' && activeClubSessionId) ? d.acadInfoClub : d.acadInfoHome;
+    }
+}
+
+async function toggleClubSession() {
+    if (!currentUserProfile || !currentUserProfile.is_admin) return;
+    const btn = document.getElementById('btnToggleClubSession');
+    btn.disabled = true;
+
+    try {
+        if (activeClubSessionId) {
+            await supabase
+                .from('club_sessions')
+                .update({ is_active: false, ended_at: new Date().toISOString() })
+                .eq('is_active', true);
+            activeClubSessionId = null;
+            showDevToast(currentLang === 'SK' ? "KLUBOVÝ TRÉNING UKONČENÝ" : "CLUB SESSION ENDED");
+        } else {
+            await supabase
+                .from('club_sessions')
+                .update({ is_active: false, ended_at: new Date().toISOString() })
+                .eq('is_active', true);
+
+            const { data, error } = await supabase
+                .from('club_sessions')
+                .insert([{ started_by: currentUserProfile.id, is_active: true }])
+                .select('id')
+                .limit(1);
+
+            if (!error && data && data.length > 0) {
+                activeClubSessionId = data[0].id;
+                showDevToast(currentLang === 'SK' ? "KLUBOVÝ TRÉNING SPUSTENÝ" : "CLUB SESSION STARTED");
+            } else if (error) {
+                alert("Supabase chyba (club_sessions): " + error.message);
+            }
+        }
+    } catch (e) {
+        console.error(e);
+    }
+
+    btn.disabled = false;
+    updateAcademyUI();
+}
+
+async function saveAcademyLog(jdcStats) {
+    if (!currentUserProfile) return { error: { message: 'Not logged in' } };
+
+    const payload = {
+        player_id: currentUserProfile.id,
+        session_id: (academyTrainingType === 'Club' && activeClubSessionId) ? activeClubSessionId : null,
+        training_type: academyTrainingType,
+        duration_minutes: academyDuration,
+        jdc_total: jdcStats ? jdcStats.total : null,
+        jdc_10_15: jdcStats ? jdcStats.sec1 : null,
+        jdc_doubles: jdcStats ? jdcStats.sec2 : null,
+        doubles_hits: jdcStats ? jdcStats.doublesHits : null,
+        jdc_15_20: jdcStats ? jdcStats.sec3 : null
+    };
+
+    let res = await supabase.from('academy_logs').insert([payload]);
+
+    // Poistka ak by stĺpce jdc_* v DB mali NOT NULL pri uložení bez testu
+    if (res.error && !jdcStats && res.error.code === '23502') {
+        payload.jdc_total = 0;
+        payload.jdc_10_15 = 0;
+        payload.jdc_doubles = 0;
+        payload.doubles_hits = 0;
+        payload.jdc_15_20 = 0;
+        res = await supabase.from('academy_logs').insert([payload]);
+    }
+    return res;
+}
+
+// ==========================================
+// --- MODUL OCHE 57 SKILL TEST ---
+// ==========================================
+function startOche57(context) {
+    requestWakeLock();
+    jdcContext = context; // 'standalone' alebo 'academy'
+    jdcHistory = [];
+    document.querySelectorAll('.app-container').forEach(el => el.classList.add('hidden'));
+    document.getElementById('langToggle').classList.add('hidden');
+    document.getElementById('infoToggle').classList.add('hidden');
+    document.getElementById('jdcView').classList.remove('hidden');
+    renderJdcUI();
+}
+
+function computeJdcStats() {
+    let sec1 = 0, sec2 = 0, sec3 = 0, doublesHits = 0, shanghaiCount = 0;
+    const rounds = {};
+
+    jdcHistory.forEach((hit, idx) => {
+        const step = JDC_STEPS[idx];
+        if (!step) return;
+
+        if (step.section === 2) {
+            if (hit === 'HIT') {
+                sec2 += step.hitPoints;
+                doublesHits++;
+            }
+        } else {
+            let pts = 0;
+            if (hit === 'S') pts = step.num;
+            else if (hit === 'D') pts = step.num * 2;
+            else if (hit === 'T') pts = step.num * 3;
+
+            if (step.section === 1) sec1 += pts;
+            else sec3 += pts;
+
+            if (!rounds[step.roundKey]) rounds[step.roundKey] = { section: step.section, hits: [] };
+            rounds[step.roundKey].hits.push(hit);
+        }
+    });
+
+    Object.values(rounds).forEach(r => {
+        if (r.hits.length === 3 && r.hits.includes('S') && r.hits.includes('D') && r.hits.includes('T')) {
+            shanghaiCount++;
+            if (r.section === 1) sec1 += 100;
+            else sec3 += 100;
+        }
+    });
+
+    return { sec1, sec2, sec3, doublesHits, shanghaiCount, total: sec1 + sec2 + sec3 };
+}
+
+function getOche57Rank(score) {
+    for (let i = 0; i < OCHE57_RANKS.length; i++) {
+        if (score >= OCHE57_RANKS[i].min && score <= OCHE57_RANKS[i].max) {
+            return { current: OCHE57_RANKS[i], next: OCHE57_RANKS[i + 1] || null };
+        }
+    }
+    return { current: OCHE57_RANKS[0], next: OCHE57_RANKS[1] };
+}
+
+function recordJdcDart(hitType) {
+    if (jdcHistory.length >= JDC_STEPS.length) return;
+    const step = JDC_STEPS[jdcHistory.length];
+    jdcHistory.push(hitType);
+
+    // Kontrola Shanghai na 3. šípke v kole
+    if (step.section !== 2 && step.dartInRound === 2) {
+        const last3 = jdcHistory.slice(-3);
+        if (last3.includes('S') && last3.includes('D') && last3.includes('T')) {
+            playSystemBeep(1100, 0.12);
+            setTimeout(() => playSystemBeep(1500, 0.18), 140);
+            showDevToast("SHANGHAI! +100");
+        }
+    }
+
+    if (jdcHistory.length >= JDC_STEPS.length) {
+        finishOche57();
+    } else {
+        renderJdcUI();
+    }
+}
+
+function renderJdcUI() {
+    const idx = jdcHistory.length;
+    const step = JDC_STEPS[idx];
+    if (!step) return;
+
+    const d = dict[currentLang];
+    const stats = computeJdcStats();
+
+    document.getElementById('jdcDartCounter').innerText = `${idx + 1} / 57`;
+    document.getElementById('jdcProgressFill').style.width = `${(idx / 57) * 100}%`;
+    document.getElementById('jdcCurrentTarget').innerText = step.label;
+
+    const secBadge = document.getElementById('jdcSectionBadge');
+    const hintEl = document.getElementById('jdcTargetHint');
+    const slotsWrap = document.getElementById('jdcRoundSlots');
+    const numBtns = document.getElementById('jdcNumButtons');
+    const dblBtns = document.getElementById('jdcDblButtons');
+
+    if (step.section === 1) {
+        secBadge.innerText = d.jdcSec1;
+        hintEl.innerText = d.jdcHint3;
+    } else if (step.section === 2) {
+        secBadge.innerText = d.jdcSec2;
+        hintEl.innerText = step.isBull ? d.jdcHintBull : d.jdcHint1;
+    } else {
+        secBadge.innerText = d.jdcSec3;
+        hintEl.innerText = d.jdcHint3;
+    }
+
+    if (step.section === 2) {
+        slotsWrap.classList.add('invisible');
+        numBtns.classList.add('hidden');
+        dblBtns.classList.remove('hidden');
+        document.getElementById('btnJdcDblHit').innerHTML = step.isBull
+            ? `HIT BULL<span>+100</span>`
+            : `HIT ${step.label}<span>+50</span>`;
+    } else {
+        slotsWrap.classList.remove('invisible');
+        numBtns.classList.remove('hidden');
+        dblBtns.classList.add('hidden');
+        document.getElementById('lblSinglePts').innerText = `+${step.num}`;
+        document.getElementById('lblDoublePts').innerText = `+${step.num * 2}`;
+        document.getElementById('lblTriplePts').innerText = `+${step.num * 3}`;
+
+        const roundStart = idx - step.dartInRound;
+        for (let s = 0; s < 3; s++) {
+            const slotEl = document.getElementById(`slot${s}`);
+            slotEl.className = 'dart-slot';
+            if (s < step.dartInRound) {
+                const prevHit = jdcHistory[roundStart + s];
+                slotEl.innerText = prevHit === 'MISS' ? '✕' : `${prevHit}${step.num}`;
+                slotEl.classList.add(prevHit === 'MISS' ? 'filled-miss' : 'filled-hit');
+            } else if (s === step.dartInRound) {
+                slotEl.innerText = '•';
+                slotEl.classList.add('active-slot');
+            } else {
+                slotEl.innerText = '•';
+            }
+        }
+    }
+
+    document.getElementById('jdcLiveTotal').innerText = stats.total;
+    document.getElementById('jdcLiveS1').innerText = stats.sec1;
+    document.getElementById('jdcLiveDbl').innerText = `${stats.doublesHits}/21`;
+    document.getElementById('jdcLiveS3').innerText = stats.sec3;
+    document.getElementById('btnJdcUndo').disabled = jdcHistory.length === 0;
+}
+
+async function finishOche57() {
+    releaseWakeLock();
+    bellSound.volume = 0.8;
+    bellSound.play().catch(() => {});
+
+    const stats = computeJdcStats();
+    const { current, next } = getOche57Rank(stats.total);
+    const pct = Math.round((stats.doublesHits / 21) * 100);
+    const d = dict[currentLang];
+
+    document.getElementById('jdcView').classList.add('hidden');
+    document.getElementById('jdcResultView').classList.remove('hidden');
+
+    document.getElementById('jdcResTotal').innerText = stats.total;
+    const badgeEl = document.getElementById('jdcResBadge');
+    badgeEl.innerText = current.name;
+    badgeEl.style.color = current.color;
+    badgeEl.style.backgroundColor = current.bg;
+    badgeEl.classList.toggle('master-glow', !!current.glow);
+
+    const nextEl = document.getElementById('jdcResNextRank');
+    if (next) {
+        nextEl.innerText = `+${next.min - stats.total} ${d.jdcNextRank} ${next.name}`;
+    } else {
+        nextEl.innerText = d.jdcMaxRank;
+    }
+
+    document.getElementById('resSec1').innerText = stats.sec1;
+    document.getElementById('resSec2').innerText = stats.sec2;
+    document.getElementById('resDblPct').innerText = `${stats.doublesHits}/21 (${pct}%)`;
+    document.getElementById('resSec3').innerText = stats.sec3;
+    document.getElementById('resShanghai').innerText = stats.shanghaiCount;
+
+    const statusEl = document.getElementById('jdcSaveStatus');
+    if (currentUserProfile) {
+        statusEl.style.color = "var(--text-dim)";
+        statusEl.innerText = d.savingDb;
+        let res;
+        if (jdcContext === 'academy') {
+            res = await saveAcademyLog(stats);
+        } else {
+            res = await supabase.from('jdc_logs').insert([{
+                player_id: currentUserProfile.id,
+                jdc_total: stats.total,
+                jdc_10_15: stats.sec1,
+                jdc_doubles: stats.sec2,
+                doubles_hits: stats.doublesHits,
+                jdc_15_20: stats.sec3
+            }]);
+        }
+
+        if (res && res.error) {
+            statusEl.style.color = "var(--color-red)";
+            statusEl.innerText = d.saveErrDb + res.error.message;
+        } else {
+            statusEl.style.color = "var(--color-green)";
+            statusEl.innerText = d.savedDb;
+        }
+    } else {
+        statusEl.innerText = "";
+    }
+}
+
+// ==========================================
+// --- EVENT LISTENERS ---
+// ==========================================
 function setupEventListeners() {
     document.getElementById('langToggle').addEventListener('click', () => { currentLang = currentLang === 'EN' ? 'SK' : 'EN'; applyLanguage(); if(selectedFocus) updateHintTexts(); });
     
@@ -380,14 +853,12 @@ function setupEventListeners() {
             document.getElementById('tabRegister').click();
         } else {
             const stripeLink = "https://buy.stripe.com/bJeeVf0isgqX7fS1dceQM00";
-            const checkoutUrl = `${stripeLink}?client_reference_id=${currentUserProfile.id}`;
-            window.location.href = checkoutUrl;
+            window.location.href = `${stripeLink}?client_reference_id=${currentUserProfile.id}`;
         }
     });
 
     document.getElementById('infoToggle').addEventListener('click', async (e) => { 
         e.preventDefault(); 
-        
         if (!currentUserProfile) {
             document.getElementById('authModal').classList.remove('hidden');
             document.getElementById('authMessage').innerText = "";
@@ -405,7 +876,6 @@ function setupEventListeners() {
             const statusBox = document.getElementById('profStatusBox');
             const statusText = document.getElementById('profStatus');
             const daysText = document.getElementById('profDays');
-            
             statusBox.style.borderColor = "var(--gold)";
             statusText.style.color = "var(--gold)";
             statusText.innerText = "★ PREMIUM ★";
@@ -428,7 +898,6 @@ function setupEventListeners() {
                 let w=0, m=0, t=0;
                 const now = new Date();
                 const oneWeekAgo = now.getTime() - (7*24*60*60*1000);
-                
                 data.forEach(row => {
                     let dur = row.duration || 0;
                     let d = new Date(row.created_at);
@@ -436,7 +905,6 @@ function setupEventListeners() {
                     if (d.getTime() >= oneWeekAgo) w += dur;
                     if (d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()) m += dur;
                 });
-                
                 const fmt = (mins) => { let hr = Math.floor(mins/60); return hr>0 ? `${hr}h ${mins%60}m` : `${mins}m`; };
                 document.getElementById('profWeekVal').innerText = fmt(w);
                 document.getElementById('profMonthVal').innerText = fmt(m);
@@ -476,38 +944,22 @@ function setupEventListeners() {
     const authMessage = document.getElementById('authMessage');
     const btnShowReset = document.getElementById('btnShowReset');
 
-    if (btnPremium) {
-        btnPremium.addEventListener('click', () => {
-            openSalesModal();
-        });
-    }
-
-    closeAuthBtn.addEventListener('click', () => {
-        authModal.classList.add('hidden');
-    });
+    if (btnPremium) btnPremium.addEventListener('click', () => openSalesModal());
+    closeAuthBtn.addEventListener('click', () => authModal.classList.add('hidden'));
 
     tabLogin.addEventListener('click', () => {
-        tabLogin.classList.add('active');
-        tabRegister.classList.remove('active');
-        loginForm.classList.remove('hidden');
-        registerForm.classList.add('hidden');
-        resetForm.classList.add('hidden');
+        tabLogin.classList.add('active'); tabRegister.classList.remove('active');
+        loginForm.classList.remove('hidden'); registerForm.classList.add('hidden'); resetForm.classList.add('hidden');
         authMessage.innerText = "";
     });
-
     tabRegister.addEventListener('click', () => {
-        tabRegister.classList.add('active');
-        tabLogin.classList.remove('active');
-        registerForm.classList.remove('hidden');
-        loginForm.classList.add('hidden');
-        resetForm.classList.add('hidden');
+        tabRegister.classList.add('active'); tabLogin.classList.remove('active');
+        registerForm.classList.remove('hidden'); loginForm.classList.add('hidden'); resetForm.classList.add('hidden');
         authMessage.innerText = "";
     });
-
     btnShowReset.addEventListener('click', (e) => {
         e.preventDefault();
-        loginForm.classList.add('hidden');
-        resetForm.classList.remove('hidden');
+        loginForm.classList.add('hidden'); resetForm.classList.remove('hidden');
         authMessage.innerText = "";
     });
 
@@ -516,9 +968,7 @@ function setupEventListeners() {
         const email = document.getElementById('resetEmail').value;
         authMessage.innerText = dict[currentLang].msgProcessing;
         authMessage.style.color = "var(--text-dim)";
-
         const { error } = await supabase.auth.resetPasswordForEmail(email);
-
         if (error) {
             authMessage.innerText = dict[currentLang].msgErrReset;
             authMessage.style.color = "var(--color-red)";
@@ -536,28 +986,21 @@ function setupEventListeners() {
         const email = document.getElementById('regEmail').value;
         const password = document.getElementById('regPassword').value;
         const passConfirm = document.getElementById('regPasswordConfirm').value;
-        
         if (password !== passConfirm) {
             authMessage.innerText = dict[currentLang].msgPassMismatch;
             authMessage.style.color = "var(--color-red)";
             return;
         }
-
         authMessage.innerText = dict[currentLang].msgProcessing;
         authMessage.style.color = "var(--text-dim)";
-
         const { data, error } = await supabase.auth.signUp({
-            email: email, password: password, options: { data: { first_name: fName, last_name: lName } }
+            email, password, options: { data: { first_name: fName, last_name: lName } }
         });
-
         if (error) {
             authMessage.innerText = error.message; 
             authMessage.style.color = "var(--color-red)";
         } else {
-            if (data && data.user) {
-                sparujDCID(data.user.id, fName, lName, email);
-            }
-
+            if (data && data.user) sparujDCID(data.user.id, fName, lName, email);
             authMessage.innerText = dict[currentLang].msgCreated;
             authMessage.style.color = "#22c55e"; 
             setTimeout(() => {
@@ -572,15 +1015,9 @@ function setupEventListeners() {
         e.preventDefault();
         const email = document.getElementById('loginEmail').value;
         const password = document.getElementById('loginPassword').value;
-
         authMessage.innerText = dict[currentLang].msgCheck;
         authMessage.style.color = "var(--text-dim)";
-
-        const { error } = await supabase.auth.signInWithPassword({
-            email: email,
-            password: password
-        });
-
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) {
             authMessage.innerText = dict[currentLang].msgErrLogin;
             authMessage.style.color = "var(--color-red)";
@@ -596,6 +1033,7 @@ function setupEventListeners() {
         }
     });
 
+    // DEV MODE 60x
     const durationTitle = document.getElementById('t_duration');
     if (durationTitle) {
         durationTitle.style.cursor = "pointer";
@@ -612,32 +1050,24 @@ function setupEventListeners() {
         });
     }
 
+    // Lobby tiles
     document.querySelectorAll('.time-tile').forEach(tile => {
         tile.addEventListener('click', function() {
-            if (this.classList.contains('disabled')) {
-                openSalesModal();
-                return;
-            }
+            if (this.classList.contains('disabled')) { openSalesModal(); return; }
             document.querySelectorAll('.tourney-tile').forEach(t => t.classList.remove('active')); 
             document.querySelectorAll('.time-tile').forEach(t => t.classList.remove('active')); 
             this.classList.add('active');
-            
             selectedTime = parseInt(this.getAttribute('data-val')); 
             const mixTile = document.getElementById('mixTile');
             window.isTourneySeq = false;
-            
             const isPremium = currentUserProfile && currentUserProfile.is_premium;
-    
             if (selectedTime >= 60) { 
                 document.querySelectorAll('.focus-tile').forEach(f => { f.classList.remove('active'); if (f.id !== 'mixTile') f.classList.add('disabled'); }); 
                 mixTile.classList.remove('disabled'); mixTile.classList.add('active'); selectedFocus = 'Mix'; 
             } else { 
                 document.querySelectorAll('.focus-tile').forEach(f => { 
-                    if (f.id === 'mixTile' && !isPremium) {
-                        f.classList.add('disabled');
-                    } else {
-                        f.classList.remove('disabled');
-                    }
+                    if (f.id === 'mixTile' && !isPremium) f.classList.add('disabled');
+                    else f.classList.remove('disabled');
                 }); 
             } 
             checkRequirements();
@@ -654,17 +1084,129 @@ function setupEventListeners() {
     });
 
     document.getElementById('warmUpSeqBtn').addEventListener('click', function() { 
-        document.querySelectorAll('.tile').forEach(t => t.classList.remove('active')); 
+        document.querySelectorAll('#lobbyView .tile').forEach(t => t.classList.remove('active')); 
         this.classList.add('active'); 
-        selectedTime = 15; 
-        selectedFocus = 'Tournament'; 
-        window.isTourneySeq = true; 
+        selectedTime = 15; selectedFocus = 'Tournament'; window.isTourneySeq = true; 
         checkRequirements(); 
     });
 
+    // OCHE 57 z Lobby
+    document.getElementById('oche57LobbyBtn').addEventListener('click', function() {
+        if (this.classList.contains('disabled')) { openSalesModal(); return; }
+        isAcademyMode = false;
+        startOche57('standalone');
+    });
+
+    // Akadémia z Lobby
+    document.getElementById('academyLobbyBtn').addEventListener('click', () => {
+        openAcademyView();
+    });
+
+    // Akadémia ovládanie
+    document.getElementById('academyBackBtn').addEventListener('click', resetToLobby);
+    document.getElementById('btnToggleClubSession').addEventListener('click', toggleClubSession);
+
+    document.getElementById('acadTypeClub').addEventListener('click', async function() {
+        if (!activeClubSessionId) {
+            await refreshClubSession();
+            if (!activeClubSessionId) {
+                showDevToast(currentLang === 'SK' ? "TRÉNER EŠTE NESPUSTIL TRÉNING" : "NO ACTIVE CLUB SESSION");
+                return;
+            }
+        }
+        academyTrainingType = 'Club';
+        updateAcademyUI();
+    });
+
+    document.getElementById('acadTypeHome').addEventListener('click', function() {
+        academyTrainingType = 'Home';
+        updateAcademyUI();
+    });
+
+    document.querySelectorAll('.acad-dur-tile').forEach(tile => {
+        tile.addEventListener('click', function() {
+            document.querySelectorAll('.acad-dur-tile').forEach(t => t.classList.remove('active'));
+            this.classList.add('active');
+            academyDuration = parseInt(this.getAttribute('data-dur'));
+        });
+    });
+
+    document.getElementById('btnStartAcademy').addEventListener('click', () => {
+        if (!isDbLoaded || gamesDB['Academy'].length === 0) {
+            showDevToast("Loading games...");
+            return;
+        }
+        requestWakeLock();
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        isAcademyMode = true;
+        window.isTourneySeq = false;
+        selectedTime = academyDuration;
+        selectedFocus = 'Academy';
+        currentActiveGames = gamesDB['Academy'];
+        currentBlockPlan = academyDuration === 45 ? [10, 5, 5, 10, 15] : [10, 5, 5, 10];
+        currentBlockIndex = 0;
+        currentGameIndex = getSmartGameIndex(currentActiveGames, currentBlockPlan[currentBlockIndex], -1);
+        updateHintTexts();
+
+        document.getElementById('btnChangeGame').classList.remove('hidden');
+        document.getElementById('academyView').classList.add('hidden');
+        document.getElementById('hintView').classList.remove('hidden');
+    });
+
+    // Voľba po klubovom tréningu Akadémie
+    document.getElementById('btnAcadGoJdc').addEventListener('click', () => {
+        startOche57('academy');
+    });
+
+    document.getElementById('btnAcadSaveNoJdc').addEventListener('click', async () => {
+        const msgEl = document.getElementById('acadChoiceMsg');
+        const btn = document.getElementById('btnAcadSaveNoJdc');
+        btn.disabled = true;
+        msgEl.style.color = "var(--text-dim)";
+        msgEl.innerText = dict[currentLang].savingDb;
+
+        const res = await saveAcademyLog(null);
+        if (res && res.error) {
+            msgEl.style.color = "var(--color-red)";
+            msgEl.innerText = dict[currentLang].saveErrDb + res.error.message;
+            btn.disabled = false;
+        } else {
+            msgEl.style.color = "var(--color-green)";
+            msgEl.innerText = dict[currentLang].savedDb;
+            setTimeout(() => {
+                btn.disabled = false;
+                resetToLobby();
+            }, 1100);
+        }
+    });
+
+    // OCHE 57 tlačidlá
+    document.querySelectorAll('.jdc-hit-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            recordJdcDart(this.getAttribute('data-hit'));
+        });
+    });
+
+    document.getElementById('btnJdcUndo').addEventListener('click', () => {
+        if (jdcHistory.length > 0) {
+            jdcHistory.pop();
+            renderJdcUI();
+        }
+    });
+
+    document.getElementById('jdcExitBtn').addEventListener('click', () => {
+        if (jdcHistory.length === 0 || confirm(dict[currentLang].confirmExitJdc)) {
+            resetToLobby();
+        }
+    });
+
+    document.getElementById('btnJdcDone').addEventListener('click', resetToLobby);
+
+    // Spustenie bežného tréningu
     document.getElementById('enterBtn').addEventListener('click', () => {
         requestWakeLock();
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        isAcademyMode = false;
         currentActiveGames = gamesDB[selectedFocus]; 
         
         if (selectedTime === 30) currentBlockPlan = [10, 5, 5, 10]; 
@@ -694,9 +1236,13 @@ function setupEventListeners() {
 
     document.querySelector('.back-trigger').addEventListener('click', () => { 
         document.getElementById('hintView').classList.add('hidden'); 
-        document.getElementById('lobbyView').classList.remove('hidden'); 
-        document.getElementById('langToggle').classList.remove('hidden'); 
-        document.getElementById('infoToggle').classList.remove('hidden'); 
+        if (isAcademyMode) {
+            document.getElementById('academyView').classList.remove('hidden');
+        } else {
+            document.getElementById('lobbyView').classList.remove('hidden'); 
+            document.getElementById('langToggle').classList.remove('hidden'); 
+            document.getElementById('infoToggle').classList.remove('hidden'); 
+        }
     });
 
     document.getElementById('btnChangeGame').addEventListener('click', () => { 
@@ -707,7 +1253,7 @@ function setupEventListeners() {
             attempts++; 
             const g = currentActiveGames[currentGameIndex];
             const tooLong = g.minDuration > bm;
-            const tourneyBlocked = (selectedFocus === 'Mix' && currentBlockIndex > 0 && g.category === 'Tournament');
+            const tourneyBlocked = ((selectedFocus === 'Mix' || selectedFocus === 'Academy') && currentBlockIndex > 0 && g.category === 'Tournament');
             if (!tooLong && !tourneyBlocked) break;
         } while (attempts < currentActiveGames.length);
         updateHintTexts(); 
@@ -740,15 +1286,9 @@ function setupEventListeners() {
         
         const targetDisp = document.getElementById('activeTargetDisplay');
         if (currentTargets.length > 0) {
-            let tText = currentTargets[0];
-            targetDisp.innerText = tText;
+            targetDisp.innerText = currentTargets[0];
             targetDisp.classList.remove('hidden');
-            if (currentTargets.length > 1) {
-                let totalSeconds = (blockMins * 60) / TIME_MULTIPLIER;
-                targetInterval = totalSeconds / currentTargets.length;
-            } else {
-                targetInterval = 0;
-            }
+            targetInterval = currentTargets.length > 1 ? ((blockMins * 60) / TIME_MULTIPLIER) / currentTargets.length : 0;
         } else {
             targetDisp.classList.add('hidden');
             targetInterval = 0;
@@ -763,7 +1303,7 @@ function setupEventListeners() {
         else if (currentState === 'PAUSED') { currentState = 'RUNNING'; startTimer(); } 
         else if (currentState === 'FINISHED') {
             currentBlockIndex++;
-            if (currentBlockIndex >= currentBlockPlan.length) showSummary();
+            if (currentBlockIndex >= currentBlockPlan.length) handleTrainingCompleted();
             else {
                 currentGameIndex = getSmartGameIndex(currentActiveGames, currentBlockPlan[currentBlockIndex], currentGameIndex); 
                 updateHintTexts();
@@ -783,10 +1323,7 @@ function setupEventListeners() {
 function getSmartGameIndex(list, blockMins, prevIndex) {
     if (window.isTourneySeq) return currentBlockIndex;
     if (!list || list.length === 0) return 0;
-
-    if (!window.playedSessionGames) {
-        window.playedSessionGames = [];
-    }
+    if (!window.playedSessionGames) window.playedSessionGames = [];
 
     let progress = currentBlockPlan.length > 1 ? currentBlockIndex / (currentBlockPlan.length - 1) : 0;
     let targetPhase = 1;
@@ -796,41 +1333,30 @@ function getSmartGameIndex(list, blockMins, prevIndex) {
 
     const isEligible = (g) => {
         if (g.minDuration > blockMins) return false;
-        if (selectedFocus === 'Mix' && currentBlockIndex > 0 && g.category === 'Tournament') return false;
+        if ((selectedFocus === 'Mix' || selectedFocus === 'Academy') && currentBlockIndex > 0 && g.category === 'Tournament') return false;
         return true;
     };
 
-    // 1. Všetky hry pre danú fázu a maximálnu dĺžku bloku
     let valid = [];
     for (let i = 0; i < list.length; i++) {
         if (list[i].phases.includes(targetPhase) && isEligible(list[i])) valid.push(i);
     }
-
-    // 2. Ak pre danú fázu nič nesedí (napr. Singles vo fáze 3/4), berieme ľubovoľnú fázu danej kategórie
     if (valid.length === 0) {
         for (let i = 0; i < list.length; i++) {
             if (isEligible(list[i])) valid.push(i);
         }
     }
-
-    // 3. Núdzová záloha (keby bola kategória bez krátkych hier)
     if (valid.length === 0) {
         for (let i = 0; i < list.length; i++) valid.push(i);
     }
 
-    // 4. Uprednostnenie hier presne pre danú dĺžku bloku (15m pre 15m blok, 10m pre 10m blok)
     let preferred = valid.filter(i => list[i].minDuration === blockMins);
     let pool = preferred.length > 0 ? preferred : valid;
-
-    // 5. Neopakovať už odohrané hry (podľa jedinečného UID)
     let unplayed = pool.filter(i => !window.playedSessionGames.includes(list[i].uid));
 
-    // Ak sa vyčerpali presné (napr. obe 15-minútovky), skús nehrané z celej eligible skupiny
     if (unplayed.length === 0 && pool !== valid) {
         unplayed = valid.filter(i => !window.playedSessionGames.includes(list[i].uid));
     }
-
-    // Ak je už všetko odohrané, vyčisti z histórie aktuálny pool a začni nové kolo
     if (unplayed.length === 0) {
         const poolUids = pool.map(i => list[i].uid);
         window.playedSessionGames = window.playedSessionGames.filter(uid => !poolUids.includes(uid));
@@ -859,15 +1385,13 @@ function openSalesModal() {
 
 function applyFreemiumLocks() {
     const isPremium = currentUserProfile && currentUserProfile.is_premium;
+    const isAcademyUser = currentUserProfile && (currentUserProfile.is_dc_junior || currentUserProfile.is_admin);
     
     document.querySelectorAll('.time-tile').forEach(tile => {
         const val = parseInt(tile.getAttribute('data-val'));
         if (val > 30 && !isPremium) {
             tile.classList.add('disabled');
-            if (tile.classList.contains('active')) {
-                tile.classList.remove('active');
-                selectedTime = null;
-            }
+            if (tile.classList.contains('active')) { tile.classList.remove('active'); selectedTime = null; }
         } else {
             tile.classList.remove('disabled');
         }
@@ -877,13 +1401,22 @@ function applyFreemiumLocks() {
     if (mixTile) {
         if (!isPremium) {
             mixTile.classList.add('disabled');
-            if (mixTile.classList.contains('active')) {
-                mixTile.classList.remove('active');
-                if (selectedFocus === 'Mix') selectedFocus = null;
-            }
+            if (mixTile.classList.contains('active')) { mixTile.classList.remove('active'); if (selectedFocus === 'Mix') selectedFocus = null; }
         } else {
             mixTile.classList.remove('disabled');
         }
+    }
+
+    const oche57Btn = document.getElementById('oche57LobbyBtn');
+    if (oche57Btn) {
+        if (!isPremium) oche57Btn.classList.add('disabled');
+        else oche57Btn.classList.remove('disabled');
+    }
+
+    const acadBtn = document.getElementById('academyLobbyBtn');
+    if (acadBtn) {
+        if (isAcademyUser) acadBtn.classList.remove('hidden');
+        else acadBtn.classList.add('hidden');
     }
     
     checkRequirements();
@@ -893,7 +1426,8 @@ function updateHintTexts() {
     if(currentActiveGames.length === 0 || !currentActiveGames[currentGameIndex]) return; 
     const g = currentActiveGames[currentGameIndex]; 
     const bm = currentBlockPlan[currentBlockIndex];
-    document.getElementById('hintCategory').innerText = bm ? `${selectedFocus.toUpperCase()} • ${bm} MIN` : selectedFocus.toUpperCase(); 
+    const catLabel = isAcademyMode ? (currentLang === 'SK' ? 'AKADÉMIA' : 'ACADEMY') : selectedFocus.toUpperCase();
+    document.getElementById('hintCategory').innerText = bm ? `${catLabel} • ${bm} MIN` : catLabel; 
     document.getElementById('hintTitle').innerText = currentLang === 'EN' ? g.en_title : g.sk_title; 
     document.getElementById('hintLongText').innerText = currentLang === 'EN' ? g.en_long : g.sk_long; 
 }
@@ -902,24 +1436,20 @@ function startTimer() {
     if (timerId) clearInterval(timerId);
     timerId = setInterval(() => {
         timeLeft--; timePassedInBlock++;
-        
         if (timeLeft > 0 && targetInterval > 0) {
             let expectedIndex = Math.floor(timePassedInBlock / targetInterval);
             if (expectedIndex > currentTargetIndex && expectedIndex < currentTargets.length) {
                 currentTargetIndex = expectedIndex;
-                let targetDisp = document.getElementById('activeTargetDisplay');
-                let tText = currentTargets[currentTargetIndex];
-                targetDisp.innerText = tText;
+                document.getElementById('activeTargetDisplay').innerText = currentTargets[currentTargetIndex];
                 playSystemBeep(800, 0.15); setTimeout(() => playSystemBeep(800, 0.15), 200);
             }
         }
-        
         if (timeLeft <= 0) {
             clearInterval(timerId); timerId = null; timeLeft = 0; currentState = 'ZERO_WAIT'; updateTimerUI();
             bellSound.volume = 1.0; bellSound.play().catch(e => console.log(e));
             setTimeout(() => { 
                 if (currentBlockIndex >= currentBlockPlan.length - 1) {
-                    showSummary(); 
+                    handleTrainingCompleted(); 
                 } else { 
                     currentState = 'FINISHED'; updateTimerUI(); 
                 }
@@ -980,7 +1510,6 @@ function loadDatabase() {
             
             let rawCat = r[0].trim().toUpperCase();
             let cat = "";
-            
             if (rawCat === "TOURNAMENT WARM-UP") cat = "Tournament";
             else if (rawCat === "SINGLES") cat = "Singles";
             else if (rawCat === "SCORING") cat = "Scoring";
@@ -990,13 +1519,10 @@ function loadDatabase() {
             
             let targetsRaw = r.length > 7 && r[7] ? r[7].trim() : "";
             let targetsArr = targetsRaw ? targetsRaw.split(',').map(s => s.trim()).filter(s => s.length > 0) : [];
-            
             let phasesRaw = r.length > 8 && r[8] ? r[8].trim() : "";
             let phasesArr = phasesRaw ? phasesRaw.split(',').map(s => parseInt(s.trim())).filter(n => !isNaN(n)) : [1, 2, 3, 4];
-
             let minDurRaw = r.length > 9 && r[9] ? parseInt(r[9].trim()) : 10;
             let minDuration = isNaN(minDurRaw) ? 10 : minDurRaw;
-
             let academyRaw = r.length > 10 && r[10] ? r[10].trim().toUpperCase().replace('Á', 'A') : "NIE";
             let isAcademy = (academyRaw === "ANO" || academyRaw === "YES" || academyRaw === "TRUE");
 
@@ -1021,9 +1547,7 @@ function loadDatabase() {
         checkRequirements(); 
         console.log(`OCHE COACH DB loaded! Mix: ${gamesDB['Mix'].length}, Academy: ${gamesDB['Academy'].length}`);
     })
-    .catch(err => {
-        console.error("Database Load Error:", err);
-    });
+    .catch(err => console.error("Database Load Error:", err));
 }
 
 function parseCSV(str) {
@@ -1045,12 +1569,7 @@ function parseCSV(str) {
 async function sparujDCID(userId, firstName, lastName, email) {
     try {
         const MASTER_USERS_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSWWdHKHJ8Te8u3ddgaXLlqAEmFHkgBQj3I8YByX5nkYp2LTIt6twgsCRtVel7sp3ueWpOaeTEmP34s/pub?gid=0&single=true&output=csv";
-        
-        const normalize = (str) => {
-            if (!str) return "";
-            return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
-        };
-
+        const normalize = (str) => !str ? "" : str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
         const normalizeEmail = (mail) => {
             if (!mail) return "";
             let cleaned = mail.toLowerCase().trim();
@@ -1061,20 +1580,17 @@ async function sparujDCID(userId, firstName, lastName, email) {
             }
             return cleaned;
         };
-
         const getEditDistance = (a, b) => {
             if (a.length === 0) return b.length;
             if (b.length === 0) return a.length;
             const matrix = [];
-            for (let i = 0; i <= b.length; i++) { matrix[i] = [i]; }
-            for (let j = 0; j <= a.length; j++) { matrix[0][j] = j; }
+            for (let i = 0; i <= b.length; i++) matrix[i] = [i];
+            for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
             for (let i = 1; i <= b.length; i++) {
                 for (let j = 1; j <= a.length; j++) {
-                    if (b.charAt(i - 1) === a.charAt(j - 1)) {
-                        matrix[i][j] = matrix[i - 1][j - 1];
-                    } else {
-                        matrix[i][j] = Math.min(matrix[i - 1][j - 1] + 1, Math.min(matrix[i][j - 1] + 1, matrix[i - 1][j] + 1));
-                    }
+                    matrix[i][j] = b.charAt(i - 1) === a.charAt(j - 1)
+                        ? matrix[i - 1][j - 1]
+                        : Math.min(matrix[i - 1][j - 1] + 1, Math.min(matrix[i][j - 1] + 1, matrix[i - 1][j] + 1));
                 }
             }
             return matrix[b.length][a.length];
@@ -1083,84 +1599,49 @@ async function sparujDCID(userId, firstName, lastName, email) {
         const userEmail = normalizeEmail(email);
         const userFullName = normalize(firstName) + normalize(lastName);
         const userFullNameRev = normalize(lastName) + normalize(firstName); 
-
         const response = await fetch(MASTER_USERS_URL);
         if (!response.ok) return; 
-
-        const csvText = await response.text();
-        const rows = parseCSV(csvText);
-
+        const rows = parseCSV(await response.text());
         let matchedDcId = null;
 
         for (let i = 1; i < rows.length; i++) {
             const row = rows[i];
             if (row.length < 4 || !row[2]) continue; 
-            
             const rowDcId = row[2].trim();
             const rowEmail = normalizeEmail(row[3]);
             const rowFullName = normalize(row[1]) + normalize(row[0]);
-
-            if (userEmail && rowEmail && userEmail === rowEmail) {
-                matchedDcId = rowDcId;
-                break;
-            }
-            
-            if (userFullName === rowFullName || userFullNameRev === rowFullName) {
-                matchedDcId = rowDcId;
-                break;
+            if ((userEmail && rowEmail && userEmail === rowEmail) || userFullName === rowFullName || userFullNameRev === rowFullName) {
+                matchedDcId = rowDcId; break;
             }
         }
-
         if (!matchedDcId && userFullName.length > 5) {
             for (let i = 1; i < rows.length; i++) {
                 const row = rows[i];
                 if (row.length < 4 || !row[2]) continue;
-                
                 const rowDcId = row[2].trim();
                 const rowFullName = normalize(row[1]) + normalize(row[0]);
-                
-                const dist1 = getEditDistance(userFullName, rowFullName);
-                const dist2 = getEditDistance(userFullNameRev, rowFullName);
-                
-                if (dist1 <= 2 || dist2 <= 2) {
-                    matchedDcId = rowDcId;
-                    break;
+                if (getEditDistance(userFullName, rowFullName) <= 2 || getEditDistance(userFullNameRev, rowFullName) <= 2) {
+                    matchedDcId = rowDcId; break;
                 }
             }
         }
-
         if (matchedDcId) {
-            let attempts = 0;
-            const maxAttempts = 5;
-            let errorOccurred = true;
-
-            while (errorOccurred && attempts < maxAttempts) {
+            let attempts = 0, errorOccurred = true;
+            while (errorOccurred && attempts < 5) {
                 attempts++;
                 await new Promise(resolve => setTimeout(resolve, 600));
-
-                const { error } = await supabase
-                    .from('profiles')
-                    .update({ dc_id: matchedDcId })
-                    .eq('id', userId);
-
-                if (!error) {
-                    errorOccurred = false;
-                }
+                const { error } = await supabase.from('profiles').update({ dc_id: matchedDcId }).eq('id', userId);
+                if (!error) errorOccurred = false;
             }
         }
-    } catch (error) {
-        console.error("Chyba párovania:", error);
-    }
+    } catch (error) { console.error("Chyba párovania:", error); }
 }
 
 let deferredPrompt;
-
 window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
-    
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches || window.matchMedia('(display-mode: minimal-ui)').matches || window.navigator.standalone || localStorage.getItem('ocheCoach_installed') === 'true';
     if (isStandalone) return; 
-    
     deferredPrompt = e;
     const pwaInstallModal = document.getElementById('pwaInstallModal');
     if (pwaInstallModal) {
@@ -1172,14 +1653,11 @@ window.addEventListener('beforeinstallprompt', (e) => {
 document.addEventListener('DOMContentLoaded', () => {
     const pwaInstallModal = document.getElementById('pwaInstallModal');
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches || window.matchMedia('(display-mode: minimal-ui)').matches || window.navigator.standalone || localStorage.getItem('ocheCoach_installed') === 'true';
-    
     if (pwaInstallModal) {
-        if (isStandalone) {
-            pwaInstallModal.remove();
-        } else {
-            pwaInstallModal.classList.add('hidden');
-        }
+        if (isStandalone) pwaInstallModal.remove();
+        else pwaInstallModal.classList.add('hidden');
     }
+    const btnInstallConfirm = document.getElementById('btnInstallConfirm');
     const closeInstallBtn = document.getElementById('closeInstallBtn');
 
     if (btnInstallConfirm) {
@@ -1187,17 +1665,13 @@ document.addEventListener('DOMContentLoaded', () => {
             if (deferredPrompt) {
                 deferredPrompt.prompt();
                 const { outcome } = await deferredPrompt.userChoice;
-                if (outcome === 'accepted') {
-                    localStorage.setItem('ocheCoach_installed', 'true');
-                }
+                if (outcome === 'accepted') localStorage.setItem('ocheCoach_installed', 'true');
                 deferredPrompt = null;
             }
-            
             pwaInstallModal.style.transform = 'translate(-50%, 150%)';
             setTimeout(() => { pwaInstallModal.classList.add('hidden'); }, 400);
         });
     }
-
     if (closeInstallBtn) {
         closeInstallBtn.addEventListener('click', () => {
             pwaInstallModal.style.transform = 'translate(-50%, 150%)';
