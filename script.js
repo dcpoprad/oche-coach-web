@@ -59,6 +59,7 @@ supabase.auth.onAuthStateChange(async (event, session) => {
         applyFreemiumLocks();
         applyLanguage();
         checkOnboarding();
+        if (currentUserProfile) restoreActiveState();
     }
 });
 
@@ -286,6 +287,7 @@ function checkOnboarding() {
     const skipOnboarding = currentUserProfile && (currentUserProfile.is_premium || currentUserProfile.is_dc_junior || currentUserProfile.is_admin);
 
     const anySpecialOpen = !document.getElementById('academyView').classList.contains('hidden') ||
+                           !document.getElementById('academyChoiceView').classList.contains('hidden') ||
                            !document.getElementById('jdcView').classList.contains('hidden') ||
                            !document.getElementById('jdcResultView').classList.contains('hidden') ||
                            !document.getElementById('timerView').classList.contains('hidden') ||
@@ -439,6 +441,7 @@ function resetToLobby() {
     releaseWakeLock();
     if (timerId) { clearInterval(timerId); timerId = null; }
     isAcademyMode = false;
+    clearActiveState();
     document.querySelectorAll('.app-container').forEach(el => el.classList.add('hidden')); 
     document.getElementById('lobbyView').classList.remove('hidden');
     document.getElementById('langToggle').classList.remove('hidden'); 
@@ -608,13 +611,58 @@ async function saveAcademyLog(jdcStats) {
     return res;
 }
 
+let stateRestored = false;
+function saveActiveState(obj) {
+    try { localStorage.setItem('ocheCoach_activeState', JSON.stringify({ ...obj, ts: Date.now() })); } catch (e) {}
+}
+function clearActiveState() {
+    try { localStorage.removeItem('ocheCoach_activeState'); } catch (e) {}
+}
+function showClubWaitingView() {
+    document.querySelectorAll('.app-container').forEach(el => el.classList.add('hidden'));
+    document.getElementById('langToggle').classList.add('hidden');
+    document.getElementById('infoToggle').classList.add('hidden');
+    document.getElementById('t_acadDoneTitle').innerText = currentLang === 'SK' ? "PRIPOJENÝ NA TRÉNING" : "JOINED CLUB SESSION";
+    document.getElementById('t_acadDoneSub').innerText = currentLang === 'SK'
+        ? "Sleduj centrálnu obrazovku / trénera. Keď dá pokyn, spusti OCHE 57 SKILL TEST."
+        : "Follow the central screen / coach. Start OCHE 57 SKILL TEST when instructed.";
+    document.getElementById('acadChoiceMeta').innerText = `${dict[currentLang].acadClub} • ${academyDuration} MIN`;
+    document.getElementById('acadChoiceMsg').innerText = "";
+    document.getElementById('academyChoiceView').classList.remove('hidden');
+}
+function restoreActiveState() {
+    if (stateRestored) return;
+    stateRestored = true;
+    try {
+        const raw = localStorage.getItem('ocheCoach_activeState');
+        if (!raw) return;
+        const s = JSON.parse(raw);
+        if (!s || (Date.now() - s.ts) > 4 * 60 * 60 * 1000) { clearActiveState(); return; }
+        if (s.mode === 'club_waiting') {
+            isAcademyMode = true; academyTrainingType = 'Club';
+            academyDuration = s.duration || 30; activeClubSessionId = s.sessionId || null;
+            showClubWaitingView();
+        } else if (s.mode === 'jdc') {
+            isAcademyMode = !!s.isAcademyMode; academyTrainingType = s.trainingType || 'Home';
+            academyDuration = s.duration || 30; activeClubSessionId = s.sessionId || null;
+            jdcContext = s.context || 'standalone'; jdcHistory = Array.isArray(s.history) ? s.history : [];
+            document.querySelectorAll('.app-container').forEach(el => el.classList.add('hidden'));
+            document.getElementById('langToggle').classList.add('hidden');
+            document.getElementById('infoToggle').classList.add('hidden');
+            document.getElementById('jdcView').classList.remove('hidden');
+            renderJdcUI();
+        }
+    } catch (e) { clearActiveState(); }
+}
+
 // ==========================================
 // --- MODUL OCHE 57 SKILL TEST ---
 // ==========================================
 function startOche57(context) {
     requestWakeLock();
-    jdcContext = context; // 'standalone' alebo 'academy'
+    jdcContext = context;
     jdcHistory = [];
+    saveActiveState({ mode: 'jdc', context: jdcContext, history: jdcHistory, isAcademyMode, trainingType: academyTrainingType, duration: academyDuration, sessionId: activeClubSessionId });
     document.querySelectorAll('.app-container').forEach(el => el.classList.add('hidden'));
     document.getElementById('langToggle').classList.add('hidden');
     document.getElementById('infoToggle').classList.add('hidden');
@@ -687,6 +735,7 @@ function recordJdcDart(hitType) {
     if (jdcHistory.length >= JDC_STEPS.length) {
         finishOche57();
     } else {
+        saveActiveState({ mode: 'jdc', context: jdcContext, history: jdcHistory, isAcademyMode, trainingType: academyTrainingType, duration: academyDuration, sessionId: activeClubSessionId });
         renderJdcUI();
     }
 }
@@ -761,6 +810,7 @@ function renderJdcUI() {
 
 async function finishOche57() {
     releaseWakeLock();
+    clearActiveState();
     bellSound.volume = 0.8;
     bellSound.play().catch(() => {});
 
@@ -1132,13 +1182,18 @@ function setupEventListeners() {
     });
 
     document.getElementById('btnStartAcademy').addEventListener('click', () => {
+        isAcademyMode = true;
+        if (academyTrainingType === 'Club' && !(currentUserProfile && currentUserProfile.is_admin)) {
+            saveActiveState({ mode: 'club_waiting', duration: academyDuration, sessionId: activeClubSessionId });
+            showClubWaitingView();
+            return;
+        }
         if (!isDbLoaded || gamesDB['Academy'].length === 0) {
             showDevToast("Loading games...");
             return;
         }
         requestWakeLock();
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        isAcademyMode = true;
         window.isTourneySeq = false;
         selectedTime = academyDuration;
         selectedFocus = 'Academy';
@@ -1190,6 +1245,7 @@ function setupEventListeners() {
     document.getElementById('btnJdcUndo').addEventListener('click', () => {
         if (jdcHistory.length > 0) {
             jdcHistory.pop();
+            saveActiveState({ mode: 'jdc', context: jdcContext, history: jdcHistory, isAcademyMode, trainingType: academyTrainingType, duration: academyDuration, sessionId: activeClubSessionId });
             renderJdcUI();
         }
     });
