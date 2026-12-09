@@ -7,7 +7,16 @@ body, html { margin: 0; padding: 0; height: 100%; background-color: var(--bg-mai
 .lobby-header { width: 100%; display: flex; justify-content: center; }
 .app-logo { max-height: 18vh; width: auto; border-radius: 35px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); margin-bottom: 5px; }
 .onboarding-logo { max-height: 28vh; margin-top: 40px; }
-@media (max-height: 800px) { .dynamic-logo-header { display: none; } #lobbyView { padding-top: 35px; } }
+#lobbyView { overflow-y: auto; }
+@media (max-height: 840px) {
+  .dynamic-logo-header { display: none; }
+  #lobbyView { padding-top: 52px; padding-bottom: 14px; justify-content: space-between; }
+  #lobbyView .selection-group { margin: 2px 0; }
+  #lobbyView .selection-group h3 { font-size: 0.88rem; margin: 0 0 4px 0; }
+  #lobbyView .tile { padding: 11px 6px; font-size: 0.98rem; }
+  #lobbyView .special-tile { padding: 11px 6px; font-size: 0.9rem; }
+  #lobbyView .action-area { margin: 6px 0 8px 0; }
+}
 .selection-group { width: 100%; max-width: 400px; margin: 4px 0; }
 .selection-group h3 { font-family: 'Oswald', sans-serif; color: var(--text-dim); font-size: 0.95rem; letter-spacing: 1.5px; margin: 0 0 6px 0; text-transform: uppercase; }
 .tile-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
@@ -30,12 +39,12 @@ body, html { margin: 0; padding: 0; height: 100%; background-color: var(--bg-mai
 .tile-subhint { font-size: 0.65rem; font-weight: 400; opacity: 0.75; margin-top: 3px; text-transform: none; letter-spacing: 0.2px; }
 
 /* ODPORÚČANIE V LOBBY */
-.coach-reco-banner { width: 100%; max-width: 400px; background: rgba(30, 45, 58, 0.95); border: 1px solid rgba(223, 177, 91, 0.45); border-radius: 10px; padding: 7px 12px; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; cursor: pointer; margin: 2px 0; text-align: left; transition: transform 0.1s ease; }
+.coach-reco-banner { width: 100%; max-width: 400px; background: rgba(30, 45, 58, 0.95); border: 1px solid rgba(223, 177, 91, 0.45); border-radius: 8px; padding: 6px 10px; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; cursor: pointer; margin: 0 0 4px 0; text-align: left; transition: transform 0.1s ease; flex-shrink: 0; }
 .coach-reco-banner:active { transform: scale(0.98); }
-.coach-reco-left { display: flex; flex-direction: column; min-width: 0; }
-.coach-reco-tag { font-family: 'Oswald', sans-serif; font-size: 0.68rem; color: var(--gold); letter-spacing: 1.2px; text-transform: uppercase; }
-.coach-reco-text { font-size: 0.85rem; color: #fff; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.coach-reco-arrow { font-family: 'Oswald', sans-serif; font-size: 1.2rem; color: var(--gold); margin-left: 10px; flex-shrink: 0; }
+.coach-reco-left { display: flex; flex-direction: row; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+.coach-reco-tag { font-family: 'Oswald', sans-serif; font-size: 0.75rem; color: var(--gold); letter-spacing: 0.8px; text-transform: uppercase; flex-shrink: 0; }
+.coach-reco-text { font-size: 0.82rem; color: #fff; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.coach-reco-arrow { font-family: 'Oswald', sans-serif; font-size: 1.05rem; color: var(--gold); margin-left: 8px; flex-shrink: 0; }
 
 .onboarding-content { max-width: 90%; margin: auto; }
 .onboarding-content h1 { font-family: 'Oswald', sans-serif; font-size: 2rem; color: var(--copper); text-transform: uppercase; }
