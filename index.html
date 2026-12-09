@@ -353,33 +353,59 @@
   </div>
 
   <div id="profileModal" class="app-container hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 100; justify-content: center; align-items: center; padding: 20px; box-sizing: border-box;">
-    <div class="auth-box" style="background: var(--bg-main); border: 1px solid var(--copper); border-radius: 12px; padding: 25px 20px; width: 100%; max-width: 400px; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.8); box-sizing: border-box; text-align: center;">
+    <div class="auth-box" style="background: var(--bg-main); border: 1px solid var(--copper); border-radius: 12px; padding: 22px 18px; width: 100%; max-width: 400px; max-height: 90vh; overflow-y: auto; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.8); box-sizing: border-box; text-align: center;">
       <button id="closeProfileBtn" class="btn-top-corner" style="top: 10px; right: 10px; opacity: 1;"><span class="x-icon" style="color: var(--copper);">✕</span></button>
       
-      <h2 id="profName" style="font-family: 'Oswald', sans-serif; color: #fff; font-size: 1.8rem; margin: 0 0 5px 0; text-transform: uppercase;">MENO</h2>
-      <p id="profEmail" style="color: var(--text-dim); font-family: 'Roboto', sans-serif; font-size: 0.9rem; margin: 0 0 20px 0;">email</p>
-      
-      <div id="profStatusBox" style="background: var(--bg-dark); border: 1px solid var(--gold); border-radius: 8px; padding: 12px; margin-bottom: 25px;">
-        <div id="profStatus" style="color: var(--gold); font-family: 'Oswald', sans-serif; font-size: 1.3rem; font-weight: 700; letter-spacing: 1px;">★ PREMIUM ★</div>
-        <div id="profDays" style="color: var(--text-main); font-size: 0.85rem; margin-top: 5px; font-weight: 300;">Načítavam...</div>
+      <h2 id="profName" style="font-family: 'Oswald', sans-serif; color: #fff; font-size: 1.65rem; margin: 0 0 2px 0; text-transform: uppercase;">MENO</h2>
+      <p id="profEmail" style="color: var(--text-dim); font-family: 'Roboto', sans-serif; font-size: 0.85rem; margin: 0 0 14px 0;">email</p>
+
+      <div class="auth-tabs" style="display: flex; margin-bottom: 16px; border-bottom: 1px solid rgba(213, 179, 154, 0.3);">
+        <button id="tabProfOverview" class="auth-tab active" style="font-size: 1.05rem; padding: 8px;">PROFIL</button>
+        <button id="tabProfStats" class="auth-tab" style="font-size: 1.05rem; padding: 8px;">VÝSLEDKY</button>
+      </div>
+
+      <div id="profOverviewPane">
+        <div id="profStatusBox" style="background: var(--bg-dark); border: 1px solid var(--gold); border-radius: 8px; padding: 10px; margin-bottom: 14px;">
+          <div id="profStatus" style="color: var(--gold); font-family: 'Oswald', sans-serif; font-size: 1.2rem; font-weight: 700; letter-spacing: 1px;">★ PREMIUM ★</div>
+          <div id="profDays" style="color: var(--text-main); font-size: 0.82rem; margin-top: 3px; font-weight: 300;">Načítavam...</div>
+        </div>
+
+        <div id="profOche57Box" class="prof-o57-box">
+          <div class="prof-o57-lbl">OCHE 57 SKILL TEST</div>
+          <div id="profOche57BadgeWrap" class="prof-o57-badge-wrap">
+            <span id="profOche57Badge" class="prof-o57-badge hidden">ROOKIE</span>
+          </div>
+          <div id="profOche57Meta" class="prof-o57-meta">Načítavam...</div>
+        </div>
+        
+        <div style="display: flex; justify-content: space-between; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 12px; margin-bottom: 18px;">
+           <div style="flex: 1;">
+              <div id="t_profWeek" style="color: var(--text-dim); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px;">Tento týždeň</div>
+              <div id="profWeekVal" style="color: var(--copper); font-family: 'Oswald', sans-serif; font-size: 1.25rem; font-weight: 700;">...</div>
+           </div>
+           <div style="flex: 1; border-left: 1px solid rgba(255,255,255,0.05); border-right: 1px solid rgba(255,255,255,0.05);">
+              <div id="t_profMonth" style="color: var(--text-dim); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px;">Tento mesiac</div>
+              <div id="profMonthVal" style="color: var(--copper); font-family: 'Oswald', sans-serif; font-size: 1.25rem; font-weight: 700;">...</div>
+           </div>
+           <div style="flex: 1;">
+              <div id="t_profTotal" style="color: var(--text-dim); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px;">Celkovo</div>
+              <div id="profTotalVal" style="color: var(--copper); font-family: 'Oswald', sans-serif; font-size: 1.25rem; font-weight: 700;">...</div>
+           </div>
+        </div>
+      </div>
+
+      <div id="profStatsPane" class="hidden">
+        <div id="profCatFilters" class="prof-cat-filters">
+          <button class="prof-cat-pill active" data-cat="ALL" id="t_profCatAll">Všetky</button>
+          <button class="prof-cat-pill" data-cat="Singles">Singles</button>
+          <button class="prof-cat-pill" data-cat="Scoring">Scoring</button>
+          <button class="prof-cat-pill" data-cat="Doubles">Doubles</button>
+          <button class="prof-cat-pill" data-cat="Checkouts">Checkouts</button>
+        </div>
+        <div id="profDrillsList" class="prof-drills-list"></div>
       </div>
       
-      <div style="display: flex; justify-content: space-between; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 15px; margin-bottom: 25px;">
-         <div style="flex: 1;">
-            <div id="t_profWeek" style="color: var(--text-dim); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px;">Tento týždeň</div>
-            <div id="profWeekVal" style="color: var(--copper); font-family: 'Oswald', sans-serif; font-size: 1.3rem; font-weight: 700;">...</div>
-         </div>
-         <div style="flex: 1; border-left: 1px solid rgba(255,255,255,0.05); border-right: 1px solid rgba(255,255,255,0.05);">
-            <div id="t_profMonth" style="color: var(--text-dim); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px;">Tento mesiac</div>
-            <div id="profMonthVal" style="color: var(--copper); font-family: 'Oswald', sans-serif; font-size: 1.3rem; font-weight: 700;">...</div>
-         </div>
-         <div style="flex: 1;">
-            <div id="t_profTotal" style="color: var(--text-dim); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px;">Celkovo</div>
-            <div id="profTotalVal" style="color: var(--copper); font-family: 'Oswald', sans-serif; font-size: 1.3rem; font-weight: 700;">...</div>
-         </div>
-      </div>
-      
-      <a href="#" id="btnLogout" style="color: var(--text-dim); font-family: 'Roboto', sans-serif; text-decoration: none; font-size: 0.85rem; transition: color 0.2s;">Odhlásiť sa</a>
+      <a href="#" id="btnLogout" style="color: var(--text-dim); font-family: 'Roboto', sans-serif; text-decoration: none; font-size: 0.85rem; transition: color 0.2s; display: inline-block; margin-top: 6px;">Odhlásiť sa</a>
     </div>
   </div>
 
