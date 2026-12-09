@@ -27,6 +27,8 @@ let recommendedFocus = null;
 let recommendedReasonKey = null;
 let zeroWaitTimeout = null;
 const WHATS_NEW_KEY = 'ocheCoach_seenUpdate_v5';
+let cachedProfileDrills = [];
+let profSelectedCat = 'ALL';
 
 // 57-šípková sekvencia (18 + 21 + 18)
 const JDC_STEPS = [];
@@ -159,7 +161,12 @@ const dict = {
         wnP1: "<strong>1-tap tracking:</strong> tap hits (0–3) or checkouts right after your visit.",
         wnP2: "<strong>Personal bests:</strong> instant comparison with your previous result after every block.",
         wnP3: "<strong>Smart recommendation:</strong> based on your thrown data, Coach suggests what to train next.",
-        wnBtn: "GOT IT, LET'S THROW"
+        wnBtn: "GOT IT, LET'S THROW",
+        profTabOverview: "PROFILE", profTabStats: "RESULTS", profCatAll: "All",
+        profO57None: "No OCHE 57 test completed yet",
+        profO57Best: "Best", profO57Last: "Last",
+        profDrillsEmpty: "No tracked blocks yet.",
+        profBlocksCnt: "blocks"
     },
     SK: { 
         welcomeTitle: "VITAJ V OCHE COACH", welcomeText: "Štruktúrovaný šípkarský tréning s rýchlym zápisom zásahov na 1 ťuk, osobnými rekordmi a reálnym progresom.", 
@@ -229,7 +236,12 @@ const dict = {
         wnP1: "<strong>Zápis na 1 ťuk:</strong> po návšteve ťukneš zásahy (0–3) alebo zatvorenie.",
         wnP2: "<strong>Osobné rekordy:</strong> po každom bloku vidíš porovnanie s minulým pokusom.",
         wnP3: "<strong>Inteligentné odporúčanie:</strong> z nahádzaných dát appka poradí, čo trénovať nabudúce.",
-        wnBtn: "SUPER, IDEM NA ČIARU"
+        wnBtn: "SUPER, IDEM NA ČIARU",
+        profTabOverview: "PROFIL", profTabStats: "VÝSLEDKY", profCatAll: "Všetky",
+        profO57None: "Zatiaľ bez OCHE 57 testu",
+        profO57Best: "Rekord", profO57Last: "Posledný",
+        profDrillsEmpty: "Zatiaľ žiadne odmerané bloky.",
+        profBlocksCnt: "blokov"
     }
 };
 
@@ -856,6 +868,115 @@ async function loadCoachRecommendation() {
         console.error("Chyba odporúčania:", e);
         hideCoachRecommendation();
     }
+}
+
+function getDrillDisplayTitle(enTitle) {
+    if (currentLang === 'EN') return enTitle;
+    const found = (gamesDB['Mix'] || []).find(g => g.en_title === enTitle);
+    return found ? found.sk_title : enTitle;
+}
+
+function renderProfileDrills() {
+    const listEl = document.getElementById('profDrillsList');
+    if (!listEl) return;
+    const d = dict[currentLang];
+
+    const filtered = profSelectedCat === 'ALL'
+        ? cachedProfileDrills
+        : cachedProfileDrills.filter(r => r.category === profSelectedCat);
+
+    if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="prof-drill-empty">${d.profDrillsEmpty}</div>`;
+        return;
+    }
+
+    const grouped = {};
+    filtered.forEach(row => {
+        const key = `${row.category}||${row.drill_name}`;
+        if (!grouped[key]) {
+            grouped[key] = {
+                category: row.category,
+                drill_name: row.drill_name,
+                metric_type: row.metric_type,
+                scores: []
+            };
+        }
+        grouped[key].scores.push(Number(row.score_value));
+    });
+
+    const items = Object.values(grouped);
+    listEl.innerHTML = items.map(item => {
+        const latest = item.scores[0];
+        const prev = item.scores.length > 1 ? item.scores[1] : null;
+        const best = Math.max(...item.scores);
+        const title = getDrillDisplayTitle(item.drill_name);
+
+        let deltaHtml = '';
+        if (prev !== null) {
+            const delta = Number((latest - prev).toFixed(1));
+            const cls = delta > 0 ? 'delta-up' : (delta < 0 ? 'delta-down' : 'delta-flat');
+            deltaHtml = ` <span class="${cls}" style="font-size:0.78rem;">(${formatMetricDelta(item.metric_type, delta)})</span>`;
+        }
+
+        return `
+            <div class="prof-drill-row">
+                <div>
+                    <div class="pd-title">${title}</div>
+                    <div class="pd-meta">${item.category} • ${item.scores.length}×</div>
+                </div>
+                <div class="pd-right">
+                    <div class="pd-last">${formatMetricScore(item.metric_type, latest)}${deltaHtml}</div>
+                    <div class="pd-pb">PB: ${formatMetricScore(item.metric_type, best)}</div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+async function loadProfileStatsData() {
+    if (!currentUserProfile) return;
+    const d = dict[currentLang];
+    const badgeEl = document.getElementById('profOche57Badge');
+    const metaEl = document.getElementById('profOche57Meta');
+    const listEl = document.getElementById('profDrillsList');
+
+    if (badgeEl) badgeEl.classList.add('hidden');
+    if (metaEl) metaEl.innerText = "...";
+    if (listEl) listEl.innerHTML = `<div class="prof-drill-empty">...</div>`;
+
+    const [jdcRes, acadRes, drillsRes] = await Promise.all([
+        supabase.from('jdc_logs').select('jdc_total, created_at').eq('player_id', currentUserProfile.id),
+        supabase.from('academy_logs').select('jdc_total, created_at').eq('player_id', currentUserProfile.id),
+        supabase.from('drill_results').select('category, drill_name, metric_type, score_value, created_at').eq('player_id', currentUserProfile.id).order('created_at', { ascending: false }).limit(200)
+    ]);
+
+    const allO57 = []
+        .concat((jdcRes && jdcRes.data) ? jdcRes.data : [])
+        .concat((acadRes && acadRes.data) ? acadRes.data : [])
+        .filter(r => r.jdc_total !== null && Number(r.jdc_total) > 0)
+        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+    if (allO57.length > 0) {
+        const lastScore = Number(allO57[0].jdc_total);
+        const bestScore = Math.max(...allO57.map(r => Number(r.jdc_total)));
+        const { current } = getOche57Rank(bestScore);
+        if (badgeEl) {
+            badgeEl.innerText = current.name;
+            badgeEl.style.color = current.color;
+            badgeEl.style.backgroundColor = current.bg;
+            badgeEl.classList.toggle('master-glow', !!current.glow);
+            badgeEl.classList.remove('hidden');
+        }
+        if (metaEl) {
+            metaEl.innerText = `${d.profO57Best}: ${bestScore} • ${d.profO57Last}: ${lastScore}`;
+        }
+    } else {
+        if (badgeEl) badgeEl.classList.add('hidden');
+        if (metaEl) metaEl.innerText = d.profO57None;
+    }
+
+    cachedProfileDrills = (drillsRes && drillsRes.data) ? drillsRes.data : [];
+    renderProfileDrills();
 }
 
 function saveAndGetStats(mins) {
@@ -1557,10 +1678,16 @@ function setupEventListeners() {
                 daysText.innerText = "LIFETIME";
             }
             
+            if (document.getElementById('tabProfOverview')) document.getElementById('tabProfOverview').innerText = dict[currentLang].profTabOverview;
+            if (document.getElementById('tabProfStats')) document.getElementById('tabProfStats').innerText = dict[currentLang].profTabStats;
+            if (document.getElementById('t_profCatAll')) document.getElementById('t_profCatAll').innerText = dict[currentLang].profCatAll;
+            if (document.getElementById('tabProfOverview')) document.getElementById('tabProfOverview').click();
+
             document.getElementById('profWeekVal').innerText = "...";
             document.getElementById('profMonthVal').innerText = "...";
             document.getElementById('profTotalVal').innerText = "...";
             document.getElementById('profileModal').classList.remove('hidden');
+            loadProfileStatsData();
             
             const { data } = await supabase.from('training_logs').select('duration, created_at').eq('player_id', currentUserProfile.id);
             if (data) {
@@ -1588,6 +1715,33 @@ function setupEventListeners() {
 
     document.getElementById('closeProfileBtn').addEventListener('click', () => {
         document.getElementById('profileModal').classList.add('hidden');
+    });
+
+    const tabProfOverview = document.getElementById('tabProfOverview');
+    const tabProfStats = document.getElementById('tabProfStats');
+    if (tabProfOverview && tabProfStats) {
+        tabProfOverview.addEventListener('click', () => {
+            tabProfOverview.classList.add('active');
+            tabProfStats.classList.remove('active');
+            document.getElementById('profOverviewPane').classList.remove('hidden');
+            document.getElementById('profStatsPane').classList.add('hidden');
+        });
+        tabProfStats.addEventListener('click', () => {
+            tabProfStats.classList.add('active');
+            tabProfOverview.classList.remove('active');
+            document.getElementById('profStatsPane').classList.remove('hidden');
+            document.getElementById('profOverviewPane').classList.add('hidden');
+            renderProfileDrills();
+        });
+    }
+
+    document.querySelectorAll('.prof-cat-pill').forEach(pill => {
+        pill.addEventListener('click', function() {
+            document.querySelectorAll('.prof-cat-pill').forEach(p => p.classList.remove('active'));
+            this.classList.add('active');
+            profSelectedCat = this.getAttribute('data-cat');
+            renderProfileDrills();
+        });
     });
 
     document.getElementById('btnLogout').addEventListener('click', async (e) => {
