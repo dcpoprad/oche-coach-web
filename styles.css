@@ -39,7 +39,7 @@ body, html { margin: 0; padding: 0; height: 100%; background-color: var(--bg-mai
 .tile-subhint { font-size: 0.65rem; font-weight: 400; opacity: 0.75; margin-top: 3px; text-transform: none; letter-spacing: 0.2px; }
 
 /* ODPORÚČANIE V LOBBY */
-.coach-reco-banner { width: 100%; max-width: 400px; background: rgba(30, 45, 58, 0.95); border: 1px solid rgba(223, 177, 91, 0.45); border-radius: 8px; padding: 6px 10px; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; cursor: pointer; margin: 0 0 4px 0; text-align: left; transition: transform 0.1s ease; flex-shrink: 0; }
+.coach-reco-banner { width: 100%; max-width: 400px; background: rgba(30, 45, 58, 0.95); border: 2px solid var(--color-red); border-radius: 8px; padding: 6px 10px; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; cursor: pointer; margin: 0 0 4px 0; text-align: left; transition: transform 0.1s ease; flex-shrink: 0; }
 .coach-reco-banner:active { transform: scale(0.98); }
 .coach-reco-left { display: flex; flex-direction: row; align-items: center; gap: 6px; min-width: 0; flex: 1; }
 .coach-reco-tag { font-family: 'Oswald', sans-serif; font-size: 0.75rem; color: var(--gold); letter-spacing: 0.8px; text-transform: uppercase; flex-shrink: 0; }
