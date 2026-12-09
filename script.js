@@ -10,6 +10,8 @@ let isAcademyMode = false;
 let academyTrainingType = 'Home'; // 'Club' alebo 'Home'
 let academyDuration = 30; // 30 alebo 45
 let activeClubSessionId = null;
+const MASTER_EVENTS_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSWWdHKHJ8Te8u3ddgaXLlqAEmFHkgBQj3I8YByX5nkYp2LTIt6twgsCRtVel7sp3ueWpOaeTEmP34s/pub?gid=1050354872&single=true&output=csv";
+let nextAcademyEvent = null;
 
 let jdcContext = 'standalone'; // 'standalone' (jdc_logs) alebo 'academy' (academy_logs)
 let jdcHistory = [];
@@ -125,7 +127,7 @@ const dict = {
         adminActive: "CLUB SESSION: ACTIVE", adminInactive: "CLUB SESSION: INACTIVE",
         btnStartSession: "START CLUB SESSION", btnStopSession: "END CLUB SESSION",
         acadDoneTitle: "TRAINING COMPLETE", acadDoneSub: "Great work at the oche! Do you want to add OCHE 57 SKILL TEST?",
-        btnAcadGoJdc: "CONTINUE TO OCHE 57", btnAcadSaveNoJdc: "SAVE WITHOUT TEST",
+        btnAcadGoJdc: "START OCHE 57", btnAcadSaveNoJdc: "SAVE WITHOUT TEST",
         jdcSec1: "SECTION 1: 10–15", jdcSec2: "SECTION 2: DOUBLES", jdcSec3: "SECTION 3: 15–20",
         jdcHint3: "3 DARTS AT NUMBER", jdcHint1: "1 DART AT DOUBLE (+50)", jdcHintBull: "1 DART AT RED BULL (+100)",
         jdcScoreLabel: "SCORE", jdcResTitle: "TEST COMPLETE",
@@ -133,7 +135,7 @@ const dict = {
         savingDb: "Saving result...", savedDb: "✓ Saved to database", saveErrDb: "Save error: ",
         confirmExitJdc: "Exit OCHE 57 SKILL TEST? Current progress will be lost.",
         // Drill Tracking & Coach Recommendations
-        recoTag: "COACH RECOMMENDS",
+        recoTag: "COACH:",
         recoDrop: "slight dip in recent blocks",
         recoMissing: "missing from recent sessions",
         recoStagnant: "ready to push higher",
@@ -195,7 +197,7 @@ const dict = {
         adminActive: "KLUBOVÝ TRÉNING: AKTÍVNY", adminInactive: "KLUBOVÝ TRÉNING: NEAKTÍVNY",
         btnStartSession: "SPUSTIŤ KLUBOVÝ TRÉNING", btnStopSession: "UKONČIŤ KLUBOVÝ TRÉNING",
         acadDoneTitle: "TRÉNING DOKONČENÝ", acadDoneSub: "Skvelá práca na čiare! Chceš teraz pridať aj OCHE 57 SKILL TEST?",
-        btnAcadGoJdc: "POKRAČOVAŤ NA OCHE 57", btnAcadSaveNoJdc: "ULOŽIŤ BEZ TESTU",
+        btnAcadGoJdc: "SPUSTIŤ OCHE 57", btnAcadSaveNoJdc: "ULOŽIŤ BEZ TESTU",
         jdcSec1: "SEKCIA 1: 10–15", jdcSec2: "SEKCIA 2: DOUBLES", jdcSec3: "SEKCIA 3: 15–20",
         jdcHint3: "3 ŠÍPKY NA ČÍSLO", jdcHint1: "1 ŠÍPKA NA DOUBLE (+50)", jdcHintBull: "1 ŠÍPKA NA ČERVENÝ BULL (+100)",
         jdcScoreLabel: "SKÓRE", jdcResTitle: "TEST UKONČENÝ",
@@ -203,7 +205,7 @@ const dict = {
         savingDb: "Ukladám výsledok...", savedDb: "✓ Uložené do databázy", saveErrDb: "Chyba ukladania: ",
         confirmExitJdc: "Ukončiť OCHE 57 SKILL TEST? Aktuálny progres sa stratí.",
         // Drill Tracking & Coach Recommendations
-        recoTag: "COACH ODPORÚČA",
+        recoTag: "COACH:",
         recoDrop: "mierny pokles v posledných blokoch",
         recoMissing: "chýbalo v posledných tréningoch",
         recoStagnant: "čas posunúť úroveň vyššie",
@@ -983,6 +985,71 @@ function resetToLobby() {
 // ==========================================
 // --- MODUL AKADÉMIA DC POPRAD ---
 // ==========================================
+function parseEventDate(raw) {
+    if (!raw) return null;
+    const s = raw.trim();
+    let y, m, d;
+    if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(s)) {
+        [y, m, d] = s.split('-').map(Number);
+    } else if (/^\d{1,2}\.\d{1,2}\.\d{4}$/.test(s)) {
+        [d, m, y] = s.split('.').map(Number);
+    } else {
+        return null;
+    }
+    const dt = new Date(y, m - 1, d);
+    dt.setHours(0, 0, 0, 0);
+    return isNaN(dt.getTime()) ? null : dt;
+}
+
+async function loadNextAcademyEvent() {
+    try {
+        const res = await fetch(MASTER_EVENTS_URL);
+        if (!res.ok) return;
+        const rows = parseCSV(await res.text());
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const upcoming = [];
+
+        for (let i = 1; i < rows.length; i++) {
+            const r = rows[i];
+            if (!r || r.length < 8) continue;
+            const fmtNorm = (r[6] || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+            if (fmtNorm !== 'akademia') continue;
+            const statusNorm = (r[7] || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+            if (statusNorm.includes('zrusen') || statusNorm.includes('odohran')) continue;
+
+            const dt = parseEventDate(r[3]);
+            if (!dt || dt < today) continue;
+            upcoming.push({ date: dt, time: (r[5] || '').trim() });
+        }
+
+        upcoming.sort((a, b) => a.date - b.date);
+        nextAcademyEvent = upcoming.length > 0 ? upcoming[0] : null;
+    } catch (e) {
+        console.error("Chyba načítania Master_Events:", e);
+    }
+}
+
+function formatNextAcademyHint() {
+    if (!nextAcademyEvent) return null;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const dt = nextAcademyEvent.date;
+    const time = nextAcademyEvent.time;
+    const days = currentLang === 'SK'
+        ? ['Ne', 'Po', 'Ut', 'St', 'Št', 'Pi', 'So']
+        : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+    if (dt.getTime() === today.getTime()) {
+        return currentLang === 'SK'
+            ? (time ? `Dnes o ${time}` : 'Dnes')
+            : (time ? `Today ${time}` : 'Today');
+    }
+    const dStr = `${days[dt.getDay()]} ${dt.getDate()}.${dt.getMonth() + 1}.`;
+    const prefix = currentLang === 'SK' ? 'Najbližší:' : 'Next:';
+    return time ? `${prefix} ${dStr} ${time}` : `${prefix} ${dStr}`;
+}
+
 async function openAcademyView() {
     document.querySelectorAll('.app-container').forEach(el => el.classList.add('hidden'));
     document.getElementById('academyView').classList.remove('hidden');
@@ -996,7 +1063,8 @@ async function openAcademyView() {
         adminPanel.classList.add('hidden');
     }
 
-    await refreshClubSession();
+    await Promise.all([refreshClubSession(), loadNextAcademyEvent()]);
+    updateAcademyUI();
 }
 
 async function refreshClubSession() {
@@ -1047,7 +1115,7 @@ function updateAcademyUI() {
         if (stText) stText.innerText = d.adminInactive;
         if (toggleBtn) { toggleBtn.innerText = d.btnStartSession; toggleBtn.classList.remove('stop-mode'); }
         clubTile.classList.add('disabled');
-        if (clubHint) clubHint.innerText = d.acadClubWait;
+        if (clubHint) clubHint.innerText = formatNextAcademyHint() || d.acadClubWait;
     }
 
     clubTile.classList.toggle('active', academyTrainingType === 'Club' && !!activeClubSessionId);
