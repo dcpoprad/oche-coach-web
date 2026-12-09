@@ -231,6 +231,27 @@ body, html { margin: 0; padding: 0; height: 100%; background-color: var(--bg-mai
 .jdc-stat-val { font-family: 'Oswald', sans-serif; font-size: 1.5rem; font-weight: 700; color: var(--copper); line-height: 1.2; }
 .jdc-stat-sub { font-size: 0.75rem; color: var(--text-dim); margin-top: 2px; }
 
+/* --- ŠTATISTIKY V PROFILE --- */
+.prof-o57-box { background: var(--bg-dark); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; }
+.prof-o57-lbl { font-family: 'Oswald', sans-serif; font-size: 0.72rem; color: var(--text-dim); letter-spacing: 1.2px; text-transform: uppercase; margin-bottom: 6px; }
+.prof-o57-badge-wrap { margin-bottom: 5px; }
+.prof-o57-badge { display: inline-block; padding: 3px 16px; border-radius: 999px; font-family: 'Oswald', sans-serif; font-size: 1rem; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; border: 2px solid currentColor; }
+.prof-o57-badge.master-glow { box-shadow: 0 0 14px rgba(223, 177, 91, 0.6); }
+.prof-o57-meta { font-size: 0.82rem; color: var(--text-main); font-weight: 400; }
+.prof-cat-filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-bottom: 10px; }
+.prof-cat-pill { background: var(--bg-dark); border: 1px solid rgba(255,255,255,0.12); color: var(--text-dim); border-radius: 999px; padding: 4px 10px; font-family: 'Oswald', sans-serif; font-size: 0.75rem; letter-spacing: 0.5px; text-transform: uppercase; cursor: pointer; }
+.prof-cat-pill.active { background: var(--copper); color: var(--bg-dark); border-color: var(--copper); font-weight: 700; }
+.prof-drills-list { background: var(--bg-dark); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 8px 10px; max-height: 250px; overflow-y: auto; text-align: left; margin-bottom: 12px; }
+.prof-drill-empty { text-align: center; color: var(--text-dim); font-size: 0.85rem; padding: 18px 8px; }
+.prof-drill-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.06); gap: 8px; }
+.prof-drill-row:first-child { padding-top: 2px; }
+.prof-drill-row:last-child { border-bottom: none; padding-bottom: 2px; }
+.pd-title { font-family: 'Oswald', sans-serif; font-size: 0.92rem; color: #fff; text-transform: uppercase; letter-spacing: 0.3px; }
+.pd-meta { font-size: 0.72rem; color: var(--text-dim); }
+.pd-right { text-align: right; flex-shrink: 0; }
+.pd-last { font-family: 'Oswald', sans-serif; font-size: 1rem; font-weight: 700; color: var(--copper); }
+.pd-pb { font-size: 0.72rem; color: var(--gold); }
+
 @media all and (display-mode: standalone), (display-mode: fullscreen) {
   #pwaInstallModal { display: none !important; visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; }
 }
