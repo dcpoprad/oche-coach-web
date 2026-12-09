@@ -14,6 +14,18 @@ let activeClubSessionId = null;
 let jdcContext = 'standalone'; // 'standalone' (jdc_logs) alebo 'academy' (academy_logs)
 let jdcHistory = [];
 
+// --- STAV MERANIA BLOKOV A ODPORÚČANÍ ---
+let currentBlockMetricType = 'NONE';
+let currentBlockEntries = [];
+let currentBlockHistory = { prevScore: null, bestScore: null, loaded: false };
+let currentBlockHistoryPromise = null;
+let currentBlockResult = null;
+let sessionDrillResults = [];
+let recommendedFocus = null;
+let recommendedReasonKey = null;
+let zeroWaitTimeout = null;
+const WHATS_NEW_KEY = 'ocheCoach_seenUpdate_v5';
+
 // 57-šípková sekvencia (18 + 21 + 18)
 const JDC_STEPS = [];
 [10, 11, 12, 13, 14, 15].forEach((num, rIdx) => {
@@ -59,7 +71,13 @@ supabase.auth.onAuthStateChange(async (event, session) => {
         applyFreemiumLocks();
         applyLanguage();
         checkOnboarding();
-        if (currentUserProfile) restoreActiveState();
+        if (currentUserProfile) {
+            restoreActiveState();
+            loadCoachRecommendation();
+            maybeShowWhatsNew();
+        } else {
+            hideCoachRecommendation();
+        }
     }
 });
 
@@ -72,7 +90,7 @@ let TIME_MULTIPLIER = 1;
 
 const dict = {
     EN: { 
-        welcomeTitle: "WELCOME TO OCHE COACH", welcomeText: "This is your pure, zen training tool. No counting, no scoring, no pressure. Just you, the board, and the time flowing.", 
+        welcomeTitle: "WELCOME TO OCHE COACH", welcomeText: "Structured darts training with instant 1-tap hit tracking, personal bests, and real measurable progress.", 
         btnUnderstand: "30-MIN FREE TRIAL", duration: "DURATION", focus: "FOCUS", tournament: "SPECIAL", 
         btnGoToOche: "GO TO OCHE", back: "BACK", exit: "EXIT", btnChange: "CHANGE", btnGameOn: "GAME ON!", 
         btnPause: "|| PAUSE", btnResume: "► RESUME", btnNextBlock: "NEXT BLOCK", btnDone: "DONE", 
@@ -90,7 +108,7 @@ const dict = {
         salesSubtitle: "Unlock all times and games, long-term training stats, and your full potential.",
         salesP1: "Access to 45, 60, 90 min blocks and Ultimate mode",
         salesP2: "Unlock the comprehensive MIX mode & OCHE 57 SKILL TEST",
-        salesP3: "Detailed history and statistics tracking",
+        salesP3: "Detailed history, personal bests, and progress trends",
         salesPriceSub: "(Less than 0.85 € per month)",
         btnBuy: "GET PREMIUM",
         salesToProfile: "My profile / Log out",
@@ -113,10 +131,36 @@ const dict = {
         jdcScoreLabel: "SCORE", jdcResTitle: "TEST COMPLETE",
         jdcNextRank: "pts to", jdcMaxRank: "TOP RANK ACHIEVED!",
         savingDb: "Saving result...", savedDb: "✓ Saved to database", saveErrDb: "Save error: ",
-        confirmExitJdc: "Exit OCHE 57 SKILL TEST? Current progress will be lost."
+        confirmExitJdc: "Exit OCHE 57 SKILL TEST? Current progress will be lost.",
+        // Drill Tracking & Coach Recommendations
+        recoTag: "COACH RECOMMENDS",
+        recoDrop: "slight dip in recent blocks",
+        recoMissing: "missing from recent sessions",
+        recoStagnant: "ready to push higher",
+        recoNext: "good next focus",
+        drillCoMiss: "✕ MISS",
+        drillCoHit: "✓ CHECKOUT",
+        drillCountAdd: "+1 COMPLETED",
+        drillVisits: "vis.",
+        drillBest: "PB",
+        drillPrev: "Last",
+        drillToday: "Today",
+        drillFirstSaved: "First result saved — baseline set for next time.",
+        drillGuestNote: "Log in to save results & personal bests.",
+        blockResLabel: "BLOCK RESULT",
+        blockResPb: "★ PERSONAL BEST",
+        drillCompletedLbl: "completed",
+        drillHitsLbl: "hits",
+        drillCheckoutsLbl: "checkouts",
+        wnTitle: "WHAT'S NEW IN OCHE COACH",
+        wnSub: "Your training now tracks real results without slowing you down:",
+        wnP1: "<strong>1-tap tracking:</strong> tap hits (0–3) or checkouts right after your visit.",
+        wnP2: "<strong>Personal bests:</strong> instant comparison with your previous result after every block.",
+        wnP3: "<strong>Smart recommendation:</strong> based on your thrown data, Coach suggests what to train next.",
+        wnBtn: "GOT IT, LET'S THROW"
     },
     SK: { 
-        welcomeTitle: "VITAJ V OCHE COACH", welcomeText: "Toto je tvoj tréner na čiare. Bez zapisovania, bez hodnotenia, žiaden tlak. Len ty, šípky, terč a plynúci čas.", 
+        welcomeTitle: "VITAJ V OCHE COACH", welcomeText: "Štruktúrovaný šípkarský tréning s rýchlym zápisom zásahov na 1 ťuk, osobnými rekordmi a reálnym progresom.", 
         btnUnderstand: "30-MIN FREE TRIAL", duration: "DURATION", focus: "FOCUS", tournament: "SPECIAL", 
         btnGoToOche: "GO TO OCHE", back: "BACK", exit: "EXIT", btnChange: "CHANGE", btnGameOn: "GAME ON!", 
         btnPause: "|| PAUSE", btnResume: "► RESUME", btnNextBlock: "NEXT BLOCK", btnDone: "DONE", 
@@ -134,7 +178,7 @@ const dict = {
         salesSubtitle: "Odomkni všetky časy a hry, dlhodobé štatistiky tréningu a celý svoj potenciál.",
         salesP1: "Prístup k 45, 60, 90 min. blokom a Ultimátnemu režimu",
         salesP2: "Odomknutý najkomplexnejší MIX režim a OCHE 57 SKILL TEST",
-        salesP3: "Podrobné ukladanie histórie a štatistík",
+        salesP3: "Podrobné ukladanie histórie, osobných rekordov a trendov",
         salesPriceSub: "(Menej ako 0,85 € mesačne)",
         btnBuy: "ZÍSKAŤ PREMIUM",
         salesToProfile: "Môj profil / Odhlásiť sa",
@@ -157,7 +201,33 @@ const dict = {
         jdcScoreLabel: "SKÓRE", jdcResTitle: "TEST UKONČENÝ",
         jdcNextRank: "bodov do", jdcMaxRank: "MAXIMÁLNY STUPEŇ!",
         savingDb: "Ukladám výsledok...", savedDb: "✓ Uložené do databázy", saveErrDb: "Chyba ukladania: ",
-        confirmExitJdc: "Ukončiť OCHE 57 SKILL TEST? Aktuálny progres sa stratí."
+        confirmExitJdc: "Ukončiť OCHE 57 SKILL TEST? Aktuálny progres sa stratí.",
+        // Drill Tracking & Coach Recommendations
+        recoTag: "COACH ODPORÚČA",
+        recoDrop: "mierny pokles v posledných blokoch",
+        recoMissing: "chýbalo v posledných tréningoch",
+        recoStagnant: "čas posunúť úroveň vyššie",
+        recoNext: "vhodné na ďalší tréning",
+        drillCoMiss: "✕ MINUL",
+        drillCoHit: "✓ ZATVORENÉ",
+        drillCountAdd: "+1 SPLNENÉ",
+        drillVisits: "návš.",
+        drillBest: "PB",
+        drillPrev: "Minule",
+        drillToday: "Dnes",
+        drillFirstSaved: "Prvý výsledok uložený — nabudúce už bude s čím porovnávať.",
+        drillGuestNote: "Prihlás sa pre ukladanie výsledkov a osobných rekordov.",
+        blockResLabel: "VÝSLEDOK BLOKU",
+        blockResPb: "★ OSOBNÝ REKORD",
+        drillCompletedLbl: "splnení",
+        drillHitsLbl: "zásahov",
+        drillCheckoutsLbl: "zatvorení",
+        wnTitle: "ČO JE NOVÉ V OCHE COACH",
+        wnSub: "Tréning teraz meria tvoje reálne výsledky bez zdržiavania:",
+        wnP1: "<strong>Zápis na 1 ťuk:</strong> po návšteve ťukneš zásahy (0–3) alebo zatvorenie.",
+        wnP2: "<strong>Osobné rekordy:</strong> po každom bloku vidíš porovnanie s minulým pokusom.",
+        wnP3: "<strong>Inteligentné odporúčanie:</strong> z nahádzaných dát appka poradí, čo trénovať nabudúce.",
+        wnBtn: "SUPER, IDEM NA ČIARU"
     }
 };
 
@@ -232,6 +302,21 @@ function applyLanguage() {
     if(document.getElementById('t_jdcScoreLabel')) document.getElementById('t_jdcScoreLabel').innerText = d.jdcScoreLabel;
     if(document.getElementById('t_jdcResTitle')) document.getElementById('t_jdcResTitle').innerText = d.jdcResTitle;
 
+    // Meranie blokov, odporúčanie a oznam noviniek
+    if(document.getElementById('t_recoTag')) document.getElementById('t_recoTag').innerText = d.recoTag;
+    if(document.getElementById('btnDrillCoMiss')) document.getElementById('btnDrillCoMiss').innerText = d.drillCoMiss;
+    if(document.getElementById('btnDrillCoHit')) document.getElementById('btnDrillCoHit').innerText = d.drillCoHit;
+    if(document.getElementById('btnDrillCountAdd')) document.getElementById('btnDrillCountAdd').innerText = d.drillCountAdd;
+    if(document.getElementById('t_blockResLabel')) document.getElementById('t_blockResLabel').innerText = d.blockResLabel;
+    if(document.getElementById('blockResPbBadge')) document.getElementById('blockResPbBadge').innerText = d.blockResPb;
+    if(document.getElementById('t_wnTitle')) document.getElementById('t_wnTitle').innerText = d.wnTitle;
+    if(document.getElementById('t_wnSub')) document.getElementById('t_wnSub').innerText = d.wnSub;
+    if(document.getElementById('t_wnP1')) document.getElementById('t_wnP1').innerHTML = d.wnP1;
+    if(document.getElementById('t_wnP2')) document.getElementById('t_wnP2').innerHTML = d.wnP2;
+    if(document.getElementById('t_wnP3')) document.getElementById('t_wnP3').innerHTML = d.wnP3;
+    if(document.getElementById('btnWhatsNewOk')) document.getElementById('btnWhatsNewOk').innerText = d.wnBtn;
+    renderCoachRecommendationText();
+
     let isUlt = selectedTime === 180;
     if(document.getElementById('t_summaryTitle')) document.getElementById('t_summaryTitle').innerText = isUlt ? d.ultimateTitle : d.summaryTitle;
 
@@ -271,6 +356,10 @@ function applyLanguage() {
 
     updateAcademyUI();
     updateMainBtnText();
+    if (currentBlockMetricType !== 'NONE') renderDrillTrackerUI();
+    if (sessionDrillResults.length > 0 && !document.getElementById('summaryView').classList.contains('hidden')) {
+        renderSummaryDrills();
+    }
 }
 
 function updateMainBtnText() {
@@ -291,7 +380,8 @@ function checkOnboarding() {
                            !document.getElementById('jdcView').classList.contains('hidden') ||
                            !document.getElementById('jdcResultView').classList.contains('hidden') ||
                            !document.getElementById('timerView').classList.contains('hidden') ||
-                           !document.getElementById('hintView').classList.contains('hidden');
+                           !document.getElementById('hintView').classList.contains('hidden') ||
+                           !document.getElementById('summaryView').classList.contains('hidden');
 
     if (!anySpecialOpen) {
         if (skipOnboarding) {
@@ -329,6 +419,16 @@ function checkOnboarding() {
     }
 }
 
+function maybeShowWhatsNew() {
+    try {
+        if (localStorage.getItem(WHATS_NEW_KEY) === 'true') return;
+        const lobbyVisible = !document.getElementById('lobbyView').classList.contains('hidden');
+        if (!lobbyVisible) return;
+        const modal = document.getElementById('whatsNewModal');
+        if (modal) modal.classList.remove('hidden');
+    } catch (e) {}
+}
+
 function playSystemBeep(freq = 800, duration = 0.15) {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const playOscillator = (startTime, f, dur) => {
@@ -351,6 +451,409 @@ function showDevToast(message) {
     toast.innerText = message;
     toast.style.opacity = '1';
     setTimeout(() => { toast.style.opacity = '0'; }, 1800);
+}
+
+// ==========================================
+// --- MERANIE BLOKOV & REKORDY ---
+// ==========================================
+function formatMetricScore(metricType, scoreValue) {
+    const val = Number(scoreValue || 0);
+    if (metricType === 'COUNT') return `${Math.round(val)}×`;
+    return `${val.toFixed(1)}%`;
+}
+
+function formatMetricDelta(metricType, delta) {
+    const sign = delta > 0 ? '+' : '';
+    if (metricType === 'COUNT') return `${sign}${Math.round(delta)}`;
+    return `${sign}${delta.toFixed(1)}%`;
+}
+
+function computeCurrentBlockStats() {
+    const type = currentBlockMetricType;
+    if (type === 'HITS') {
+        const visits = currentBlockEntries.length;
+        const hits = currentBlockEntries.reduce((a, b) => a + b, 0);
+        const attempts = visits * 3;
+        const scoreValue = attempts > 0 ? Number(((hits / attempts) * 100).toFixed(2)) : 0;
+        return { visits, hits, attempts, scoreValue };
+    } else if (type === 'CHECKOUT') {
+        const attempts = currentBlockEntries.length;
+        const hits = currentBlockEntries.reduce((a, b) => a + b, 0);
+        const scoreValue = attempts > 0 ? Number(((hits / attempts) * 100).toFixed(2)) : 0;
+        return { visits: attempts, hits, attempts, scoreValue };
+    } else if (type === 'COUNT') {
+        const hits = currentBlockEntries.length;
+        return { visits: hits, hits, attempts: 0, scoreValue: hits };
+    }
+    return { visits: 0, hits: 0, attempts: 0, scoreValue: 0 };
+}
+
+function setupBlockTracking(game, blockMins) {
+    const isClubCentral = isAcademyMode && academyTrainingType === 'Club';
+    const rawMetric = (game && game.metricType) ? game.metricType : 'NONE';
+    currentBlockMetricType = isClubCentral ? 'NONE' : rawMetric;
+    currentBlockEntries = [];
+    currentBlockResult = null;
+    currentBlockHistory = { prevScore: null, bestScore: null, loaded: false };
+    currentBlockHistoryPromise = null;
+
+    const timerView = document.getElementById('timerView');
+    const trackerBox = document.getElementById('drillTrackerBox');
+    const resCard = document.getElementById('blockResultCard');
+    const timerWrapper = document.getElementById('timerWrapper');
+    const hitsBtns = document.getElementById('drillHitsBtns');
+    const coBtns = document.getElementById('drillCheckoutBtns');
+    const cntBtns = document.getElementById('drillCountBtns');
+
+    if (resCard) resCard.classList.add('hidden');
+    if (timerWrapper) timerWrapper.classList.remove('hidden');
+
+    if (currentBlockMetricType === 'NONE') {
+        if (timerView) timerView.classList.remove('tracking-active');
+        if (trackerBox) trackerBox.classList.add('hidden');
+        return;
+    }
+
+    if (timerView) timerView.classList.add('tracking-active');
+    if (trackerBox) trackerBox.classList.remove('hidden');
+    if (hitsBtns) hitsBtns.classList.toggle('hidden', currentBlockMetricType !== 'HITS');
+    if (coBtns) coBtns.classList.toggle('hidden', currentBlockMetricType !== 'CHECKOUT');
+    if (cntBtns) cntBtns.classList.toggle('hidden', currentBlockMetricType !== 'COUNT');
+
+    renderDrillTrackerUI();
+
+    if (currentUserProfile && game && game.en_title) {
+        currentBlockHistoryPromise = (async () => {
+            try {
+                let query = supabase
+                    .from('drill_results')
+                    .select('score_value, created_at')
+                    .eq('player_id', currentUserProfile.id)
+                    .eq('drill_name', game.en_title)
+                    .order('created_at', { ascending: false })
+                    .limit(100);
+
+                if (currentBlockMetricType === 'COUNT') {
+                    query = query.eq('duration_minutes', blockMins);
+                }
+
+                const { data, error } = await query;
+                if (!error && data && data.length > 0) {
+                    const prevScore = Number(data[0].score_value);
+                    let bestScore = prevScore;
+                    data.forEach(row => {
+                        const v = Number(row.score_value);
+                        if (v > bestScore) bestScore = v;
+                    });
+                    currentBlockHistory = { prevScore, bestScore, loaded: true };
+                } else {
+                    currentBlockHistory = { prevScore: null, bestScore: null, loaded: true };
+                }
+            } catch (e) {
+                console.error("Chyba načítania histórie drilu:", e);
+                currentBlockHistory = { prevScore: null, bestScore: null, loaded: true };
+            }
+            renderDrillTrackerUI();
+        })();
+    }
+}
+
+function recordDrillEntry(val) {
+    if (currentBlockMetricType === 'NONE') return;
+    if (currentState !== 'RUNNING' && currentState !== 'PAUSED') return;
+    currentBlockEntries.push(val);
+    renderDrillTrackerUI();
+}
+
+function undoDrillEntry() {
+    if (currentBlockEntries.length === 0) return;
+    if (currentState !== 'RUNNING' && currentState !== 'PAUSED') return;
+    currentBlockEntries.pop();
+    renderDrillTrackerUI();
+}
+
+function renderDrillTrackerUI() {
+    if (currentBlockMetricType === 'NONE') return;
+    const d = dict[currentLang];
+    const st = computeCurrentBlockStats();
+    const statEl = document.getElementById('drillLiveStat');
+    const pbEl = document.getElementById('drillLivePb');
+    const undoBtn = document.getElementById('btnDrillUndo');
+
+    if (statEl) {
+        if (currentBlockMetricType === 'HITS') {
+            statEl.innerText = `${st.hits}/${st.attempts} (${st.scoreValue.toFixed(1)}%) • ${st.visits} ${d.drillVisits}`;
+        } else if (currentBlockMetricType === 'CHECKOUT') {
+            statEl.innerText = `${st.hits}/${st.attempts} (${st.scoreValue.toFixed(1)}%)`;
+        } else {
+            statEl.innerText = `${st.hits}× ${d.drillCompletedLbl}`;
+        }
+    }
+
+    if (pbEl) {
+        if (currentBlockHistory.bestScore !== null) {
+            pbEl.innerText = `${d.drillBest}: ${formatMetricScore(currentBlockMetricType, currentBlockHistory.bestScore)} • ${d.drillPrev}: ${formatMetricScore(currentBlockMetricType, currentBlockHistory.prevScore)}`;
+        } else {
+            pbEl.innerText = "";
+        }
+    }
+
+    if (undoBtn) {
+        undoBtn.disabled = currentBlockEntries.length === 0;
+    }
+}
+
+async function finalizeCurrentBlockTracking() {
+    currentBlockResult = null;
+    if (currentBlockMetricType === 'NONE' || currentBlockEntries.length === 0) return;
+
+    const game = currentActiveGames[currentGameIndex];
+    const blockMins = currentBlockPlan[currentBlockIndex] || 10;
+    if (!game) return;
+
+    if (currentBlockHistoryPromise) {
+        try { await currentBlockHistoryPromise; } catch (e) {}
+    }
+
+    const st = computeCurrentBlockStats();
+    const prevScore = currentBlockHistory.prevScore;
+    const bestScore = currentBlockHistory.bestScore;
+    const isFirst = bestScore === null;
+    const isPb = !isFirst && st.scoreValue > bestScore;
+
+    const resultObj = {
+        en_title: game.en_title,
+        sk_title: game.sk_title,
+        category: game.category,
+        metricType: currentBlockMetricType,
+        duration: blockMins,
+        hits: st.hits,
+        attempts: st.attempts,
+        scoreValue: st.scoreValue,
+        prevScore,
+        bestScore,
+        isFirst,
+        isPb,
+        isLoggedIn: !!currentUserProfile
+    };
+
+    currentBlockResult = resultObj;
+    sessionDrillResults.push(resultObj);
+    renderBlockResultCard(resultObj);
+
+    if (currentUserProfile) {
+        try {
+            const { error } = await supabase.from('drill_results').insert([{
+                player_id: currentUserProfile.id,
+                category: game.category || 'Singles',
+                drill_name: game.en_title,
+                metric_type: currentBlockMetricType,
+                duration_minutes: blockMins,
+                hits: st.hits,
+                attempts: st.attempts,
+                score_value: st.scoreValue
+            }]);
+            if (error) console.error("Chyba zápisu drill_results:", error.message);
+        } catch (e) {
+            console.error("Chyba zápisu drill_results:", e);
+        }
+    }
+}
+
+function renderBlockResultCard(res) {
+    if (!res) return;
+    const d = dict[currentLang];
+    const pbBadge = document.getElementById('blockResPbBadge');
+    const mainEl = document.getElementById('blockResMain');
+    const subEl = document.getElementById('blockResSub');
+    const cmpEl = document.getElementById('blockResCompare');
+
+    if (pbBadge) pbBadge.classList.toggle('hidden', !res.isPb);
+    if (mainEl) mainEl.innerText = formatMetricScore(res.metricType, res.scoreValue);
+
+    if (subEl) {
+        if (res.metricType === 'HITS') {
+            subEl.innerText = `${res.hits} / ${res.attempts} ${d.drillHitsLbl} (${res.attempts / 3} ${d.drillVisits})`;
+        } else if (res.metricType === 'CHECKOUT') {
+            subEl.innerText = `${res.hits} / ${res.attempts} ${d.drillCheckoutsLbl}`;
+        } else {
+            subEl.innerText = `${res.hits}× ${d.drillCompletedLbl} (${res.duration} min)`;
+        }
+    }
+
+    if (cmpEl) {
+        if (!res.isLoggedIn) {
+            cmpEl.innerHTML = `<span class="delta-flat">${d.drillGuestNote}</span>`;
+        } else if (res.isFirst || res.prevScore === null) {
+            cmpEl.innerHTML = `<span class="delta-flat">${d.drillFirstSaved}</span>`;
+        } else {
+            const delta = Number((res.scoreValue - res.prevScore).toFixed(1));
+            const cls = delta > 0 ? 'delta-up' : (delta < 0 ? 'delta-down' : 'delta-flat');
+            const prevTxt = formatMetricScore(res.metricType, res.prevScore);
+            const todayTxt = formatMetricScore(res.metricType, res.scoreValue);
+            const deltaTxt = formatMetricDelta(res.metricType, delta);
+            cmpEl.innerHTML = `${d.drillPrev} ${prevTxt} → ${d.drillToday} ${todayTxt} <span class="${cls}">(${deltaTxt})</span>`;
+        }
+    }
+}
+
+function renderSummaryDrills() {
+    const box = document.getElementById('summaryDrillsBox');
+    if (!box) return;
+    if (sessionDrillResults.length === 0) {
+        box.classList.add('hidden');
+        box.innerHTML = "";
+        return;
+    }
+
+    const d = dict[currentLang];
+    box.innerHTML = sessionDrillResults.map(res => {
+        const title = currentLang === 'EN' ? res.en_title : res.sk_title;
+        let sub = "";
+        if (res.metricType === 'HITS') sub = `${res.hits}/${res.attempts} ${d.drillHitsLbl}`;
+        else if (res.metricType === 'CHECKOUT') sub = `${res.hits}/${res.attempts} ${d.drillCheckoutsLbl}`;
+        else sub = `${res.duration} min`;
+
+        let metaHtml = "";
+        if (res.prevScore !== null) {
+            const delta = Number((res.scoreValue - res.prevScore).toFixed(1));
+            const cls = delta > 0 ? 'delta-up' : (delta < 0 ? 'delta-down' : 'delta-flat');
+            metaHtml = `<span class="${cls}">${formatMetricDelta(res.metricType, delta)}</span>`;
+        } else if (res.isLoggedIn) {
+            metaHtml = `<span class="delta-flat">1.</span>`;
+        }
+        const pbHtml = res.isPb ? `<span class="sd-pb">PB</span>` : '';
+
+        return `
+            <div class="summary-drill-row">
+                <div>
+                    <div class="sd-name">${title}</div>
+                    <div class="sd-sub">${sub}</div>
+                </div>
+                <div class="sd-right">
+                    <div class="sd-score">${formatMetricScore(res.metricType, res.scoreValue)}${pbHtml}</div>
+                    <div class="sd-meta">${metaHtml}</div>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    box.classList.remove('hidden');
+}
+
+// ==========================================
+// --- INTELIGENTNÉ ODPORÚČANIE V LOBBY ---
+// ==========================================
+function hideCoachRecommendation() {
+    recommendedFocus = null;
+    recommendedReasonKey = null;
+    const banner = document.getElementById('coachRecoBanner');
+    if (banner) banner.classList.add('hidden');
+}
+
+function renderCoachRecommendationText() {
+    const banner = document.getElementById('coachRecoBanner');
+    const txtEl = document.getElementById('coachRecoText');
+    if (!banner || !txtEl) return;
+    if (!recommendedFocus || !recommendedReasonKey) {
+        banner.classList.add('hidden');
+        return;
+    }
+    const d = dict[currentLang];
+    txtEl.innerText = `${recommendedFocus.toUpperCase()} • ${d[recommendedReasonKey] || ''}`;
+    banner.classList.remove('hidden');
+}
+
+async function loadCoachRecommendation() {
+    if (!currentUserProfile) { hideCoachRecommendation(); return; }
+    try {
+        const { data, error } = await supabase
+            .from('drill_results')
+            .select('category, drill_name, metric_type, score_value, created_at')
+            .eq('player_id', currentUserProfile.id)
+            .order('created_at', { ascending: false })
+            .limit(60);
+
+        if (error || !data || data.length < 3) {
+            hideCoachRecommendation();
+            return;
+        }
+
+        const MAIN_CATS = ['Singles', 'Scoring', 'Doubles', 'Checkouts'];
+        const byDrill = {};
+        data.forEach(row => {
+            if (!MAIN_CATS.includes(row.category)) return;
+            const key = `${row.category}||${row.drill_name}`;
+            if (!byDrill[key]) byDrill[key] = [];
+            byDrill[key].push(Number(row.score_value));
+        });
+
+        // 1. Hľadaj pokles v rámci rovnakého drilu (najnovší vs priemer predošlých)
+        let worstCat = null;
+        let worstDelta = -2.5;
+        let stagnantCat = null;
+
+        MAIN_CATS.forEach(cat => {
+            const deltas = [];
+            Object.keys(byDrill).forEach(k => {
+                if (!k.startsWith(cat + '||')) return;
+                const arr = byDrill[k];
+                if (arr.length >= 2) {
+                    const latest = arr[0];
+                    const older = arr.slice(1);
+                    const avgOlder = older.reduce((a, b) => a + b, 0) / older.length;
+                    deltas.push(latest - avgOlder);
+                }
+            });
+            if (deltas.length > 0) {
+                const avgDelta = deltas.reduce((a, b) => a + b, 0) / deltas.length;
+                if (avgDelta < worstDelta) {
+                    worstDelta = avgDelta;
+                    worstCat = cat;
+                } else if (avgDelta <= 1.5 && !stagnantCat) {
+                    stagnantCat = cat;
+                }
+            }
+        });
+
+        if (worstCat) {
+            recommendedFocus = worstCat;
+            recommendedReasonKey = 'recoDrop';
+            renderCoachRecommendationText();
+            return;
+        }
+
+        // 2. Zanedbaná kategória v posledných 8 meraných blokoch (nezávisle od kalendára)
+        const recent8 = data.slice(0, 8).map(r => r.category);
+        const missingCat = MAIN_CATS.find(c => !recent8.includes(c));
+        if (missingCat) {
+            recommendedFocus = missingCat;
+            recommendedReasonKey = 'recoMissing';
+            renderCoachRecommendationText();
+            return;
+        }
+
+        // 3. Stagnujúca kategória alebo najdlhšie nehraná z hlavnej štvorice
+        if (stagnantCat) {
+            recommendedFocus = stagnantCat;
+            recommendedReasonKey = 'recoStagnant';
+            renderCoachRecommendationText();
+            return;
+        }
+
+        let oldestCat = MAIN_CATS[0];
+        let oldestIdx = -1;
+        MAIN_CATS.forEach(c => {
+            const idx = data.findIndex(r => r.category === c);
+            if (idx > oldestIdx) { oldestIdx = idx; oldestCat = c; }
+        });
+        recommendedFocus = oldestCat;
+        recommendedReasonKey = 'recoNext';
+        renderCoachRecommendationText();
+    } catch (e) {
+        console.error("Chyba odporúčania:", e);
+        hideCoachRecommendation();
+    }
 }
 
 function saveAndGetStats(mins) {
@@ -385,6 +888,7 @@ function saveAndGetStats(mins) {
 function showSummary() {
     releaseWakeLock();
     if (timerId) { clearInterval(timerId); timerId = null; }
+    if (zeroWaitTimeout) { clearTimeout(zeroWaitTimeout); zeroWaitTimeout = null; }
     document.querySelectorAll('.app-container').forEach(el => el.classList.add('hidden'));
     
     let stats = saveAndGetStats(selectedTime);
@@ -413,6 +917,7 @@ function showSummary() {
         monthEl.style.color = "var(--copper)";
     }
     
+    renderSummaryDrills();
     applyLanguage();
     document.getElementById('summaryView').classList.remove('hidden');
     document.getElementById('langToggle').classList.remove('hidden'); 
@@ -422,6 +927,7 @@ function showSummary() {
 function handleTrainingCompleted() {
     releaseWakeLock();
     if (timerId) { clearInterval(timerId); timerId = null; }
+    if (zeroWaitTimeout) { clearTimeout(zeroWaitTimeout); zeroWaitTimeout = null; }
 
     if (isAcademyMode) {
         document.querySelectorAll('.app-container').forEach(el => el.classList.add('hidden'));
@@ -440,13 +946,22 @@ function handleTrainingCompleted() {
 function resetToLobby() {
     releaseWakeLock();
     if (timerId) { clearInterval(timerId); timerId = null; }
+    if (zeroWaitTimeout) { clearTimeout(zeroWaitTimeout); zeroWaitTimeout = null; }
     isAcademyMode = false;
+    currentBlockMetricType = 'NONE';
+    currentBlockEntries = [];
+    currentBlockResult = null;
+    sessionDrillResults = [];
     clearActiveState();
     document.querySelectorAll('.app-container').forEach(el => el.classList.add('hidden')); 
     document.getElementById('lobbyView').classList.remove('hidden');
     document.getElementById('langToggle').classList.remove('hidden'); 
     document.getElementById('infoToggle').classList.remove('hidden');
     document.getElementById('timerDisplay').classList.remove('hidden');
+    if (document.getElementById('timerView')) document.getElementById('timerView').classList.remove('tracking-active');
+    if (document.getElementById('timerWrapper')) document.getElementById('timerWrapper').classList.remove('hidden');
+    if (document.getElementById('drillTrackerBox')) document.getElementById('drillTrackerBox').classList.add('hidden');
+    if (document.getElementById('blockResultCard')) document.getElementById('blockResultCard').classList.add('hidden');
     if(document.getElementById('coachTipBox')) { document.getElementById('coachTipBox').classList.add('invisible'); document.getElementById('coachTipBox').classList.remove('hidden'); }
     if(document.getElementById('completionRing')) { document.getElementById('completionRing').classList.add('hidden'); document.getElementById('completionRing').classList.remove('ring-animate'); }
     selectedTime = null; selectedFocus = null; currentState = 'READY';
@@ -462,6 +977,7 @@ function resetToLobby() {
         infoBtn.style.fontWeight = "";
     }
     applyFreemiumLocks();
+    if (currentUserProfile) loadCoachRecommendation();
 }
 
 // ==========================================
@@ -599,7 +1115,6 @@ async function saveAcademyLog(jdcStats) {
 
     let res = await supabase.from('academy_logs').insert([payload]);
 
-    // Poistka ak by stĺpce jdc_* v DB mali NOT NULL pri uložení bez testu
     if (res.error && !jdcStats && res.error.code === '23502') {
         payload.jdc_total = 0;
         payload.jdc_10_15 = 0;
@@ -722,7 +1237,6 @@ function recordJdcDart(hitType) {
     const step = JDC_STEPS[jdcHistory.length];
     jdcHistory.push(hitType);
 
-    // Kontrola Shanghai na 3. šípke v kole
     if (step.section !== 2 && step.dartInRound === 2) {
         const last3 = jdcHistory.slice(-3);
         if (last3.includes('S') && last3.includes('D') && last3.includes('T')) {
@@ -877,6 +1391,43 @@ async function finishOche57() {
 // ==========================================
 function setupEventListeners() {
     document.getElementById('langToggle').addEventListener('click', () => { currentLang = currentLang === 'EN' ? 'SK' : 'EN'; applyLanguage(); if(selectedFocus) updateHintTexts(); });
+
+    // Oznam noviniek (v5)
+    const closeWhatsNew = () => {
+        try { localStorage.setItem(WHATS_NEW_KEY, 'true'); } catch (e) {}
+        const m = document.getElementById('whatsNewModal');
+        if (m) m.classList.add('hidden');
+    };
+    if (document.getElementById('closeWhatsNewBtn')) document.getElementById('closeWhatsNewBtn').addEventListener('click', closeWhatsNew);
+    if (document.getElementById('btnWhatsNewOk')) document.getElementById('btnWhatsNewOk').addEventListener('click', closeWhatsNew);
+
+    // Kliknutie na odporúčanie v Lobby
+    const recoBanner = document.getElementById('coachRecoBanner');
+    if (recoBanner) {
+        recoBanner.addEventListener('click', () => {
+            if (!recommendedFocus) return;
+            document.querySelectorAll('.tourney-tile').forEach(t => t.classList.remove('active'));
+            window.isTourneySeq = false;
+            if (!selectedTime || selectedTime >= 60) {
+                const t30 = document.querySelector('.time-tile[data-val="30"]');
+                if (t30) t30.click();
+            }
+            const fTile = document.querySelector(`.focus-tile[data-val="${recommendedFocus}"]`);
+            if (fTile && !fTile.classList.contains('disabled')) {
+                fTile.click();
+            }
+        });
+    }
+
+    // Tlačidlá merania zásahov v bloku
+    document.querySelectorAll('.drill-tap-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            recordDrillEntry(parseInt(this.getAttribute('data-val'), 10));
+        });
+    });
+    if (document.getElementById('btnDrillUndo')) {
+        document.getElementById('btnDrillUndo').addEventListener('click', undoDrillEntry);
+    }
     
     document.getElementById('btnSalesToProfile').addEventListener('click', async (e) => {
         e.preventDefault();
@@ -1183,6 +1734,7 @@ function setupEventListeners() {
 
     document.getElementById('btnStartAcademy').addEventListener('click', () => {
         isAcademyMode = true;
+        sessionDrillResults = [];
         if (academyTrainingType === 'Club' && !(currentUserProfile && currentUserProfile.is_admin)) {
             saveActiveState({ mode: 'club_waiting', duration: academyDuration, sessionId: activeClubSessionId });
             showClubWaitingView();
@@ -1263,6 +1815,7 @@ function setupEventListeners() {
         requestWakeLock();
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         isAcademyMode = false;
+        sessionDrillResults = [];
         currentActiveGames = gamesDB[selectedFocus]; 
         
         if (selectedTime === 30) currentBlockPlan = [10, 5, 5, 10]; 
@@ -1350,6 +1903,7 @@ function setupEventListeners() {
             targetInterval = 0;
         }
         
+        setupBlockTracking(game, blockMins);
         currentState = 'RUNNING'; 
         startTimer();
     });
@@ -1366,6 +1920,8 @@ function setupEventListeners() {
                 document.getElementById('timerView').classList.add('hidden'); 
                 document.getElementById('hintView').classList.remove('hidden'); 
                 document.getElementById('timerDisplay').classList.remove('hidden');
+                if (document.getElementById('timerWrapper')) document.getElementById('timerWrapper').classList.remove('hidden');
+                if (document.getElementById('blockResultCard')) document.getElementById('blockResultCard').classList.add('hidden');
                 if(document.getElementById('coachTipBox')) { document.getElementById('coachTipBox').classList.add('invisible'); document.getElementById('coachTipBox').classList.remove('hidden'); }
                 if(document.getElementById('completionRing')) { document.getElementById('completionRing').classList.add('hidden'); document.getElementById('completionRing').classList.remove('ring-animate'); }
             }
@@ -1490,6 +2046,7 @@ function updateHintTexts() {
 
 function startTimer() {
     if (timerId) clearInterval(timerId);
+    if (zeroWaitTimeout) { clearTimeout(zeroWaitTimeout); zeroWaitTimeout = null; }
     timerId = setInterval(() => {
         timeLeft--; timePassedInBlock++;
         if (timeLeft > 0 && targetInterval > 0) {
@@ -1501,9 +2058,13 @@ function startTimer() {
             }
         }
         if (timeLeft <= 0) {
-            clearInterval(timerId); timerId = null; timeLeft = 0; currentState = 'ZERO_WAIT'; updateTimerUI();
+            clearInterval(timerId); timerId = null; timeLeft = 0; currentState = 'ZERO_WAIT';
+            const savePromise = finalizeCurrentBlockTracking();
+            updateTimerUI();
             bellSound.volume = 1.0; bellSound.play().catch(e => console.log(e));
-            setTimeout(() => { 
+            zeroWaitTimeout = setTimeout(async () => {
+                zeroWaitTimeout = null;
+                await savePromise;
                 if (currentBlockIndex >= currentBlockPlan.length - 1) {
                     handleTrainingCompleted(); 
                 } else { 
@@ -1516,37 +2077,61 @@ function startTimer() {
 }
 
 function updateTimerUI() {
-    const disp = document.getElementById('timerDisplay'), tip = document.getElementById('coachTipBox'), ring = document.getElementById('completionRing'), btn = document.getElementById('mainBtn'), targetDisp = document.getElementById('activeTargetDisplay');
+    const disp = document.getElementById('timerDisplay');
+    const tip = document.getElementById('coachTipBox');
+    const ring = document.getElementById('completionRing');
+    const btn = document.getElementById('mainBtn');
+    const targetDisp = document.getElementById('activeTargetDisplay');
+    const trackerBox = document.getElementById('drillTrackerBox');
+    const resCard = document.getElementById('blockResultCard');
+    const timerWrapper = document.getElementById('timerWrapper');
     if (!disp) return; 
+
     let t = TIME_MULTIPLIER !== 1 && currentState !== 'FINISHED' ? timeLeft * TIME_MULTIPLIER : timeLeft;
     disp.innerText = `${Math.floor(t / 60).toString().padStart(2, '0')}:${(t % 60).toString().padStart(2, '0')}`;
   
     if (currentState === 'FINISHED') { 
         document.getElementById('blockShortInstructions').classList.add('invisible'); 
         disp.classList.add('hidden'); 
-        if(ring) ring.classList.add('hidden'); 
-        if(targetDisp) targetDisp.classList.add('hidden'); 
-        if(tip) { 
-            tip.classList.remove('hidden');
-            if(selectedFocus === 'Tournament') tip.classList.add('invisible'); 
-            else tip.classList.remove('invisible'); 
-        } 
+        if (ring) ring.classList.add('hidden'); 
+        if (targetDisp) targetDisp.classList.add('hidden'); 
+        if (trackerBox) trackerBox.classList.add('hidden');
+
+        if (currentBlockResult && resCard) {
+            if (timerWrapper) timerWrapper.classList.add('hidden');
+            if (tip) { tip.classList.remove('hidden'); tip.classList.add('invisible'); }
+            resCard.classList.remove('hidden');
+        } else {
+            if (timerWrapper) timerWrapper.classList.remove('hidden');
+            if (resCard) resCard.classList.add('hidden');
+            if (tip) { 
+                tip.classList.remove('hidden');
+                if (selectedFocus === 'Tournament') tip.classList.add('invisible'); 
+                else tip.classList.remove('invisible'); 
+            } 
+        }
         btn.style.visibility = 'visible'; 
     }
     else if (currentState === 'ZERO_WAIT') { 
         document.getElementById('blockShortInstructions').classList.remove('invisible'); 
+        if (timerWrapper) timerWrapper.classList.remove('hidden');
         disp.classList.remove('hidden'); 
-        if(tip) { tip.classList.remove('hidden'); tip.classList.add('invisible'); } 
-        if(targetDisp) targetDisp.classList.add('hidden'); 
-        if(ring) { ring.classList.remove('hidden'); void ring.offsetWidth; ring.classList.add('ring-animate'); } 
+        if (tip) { tip.classList.remove('hidden'); tip.classList.add('invisible'); } 
+        if (targetDisp) targetDisp.classList.add('hidden'); 
+        if (trackerBox) trackerBox.classList.add('hidden');
+        if (resCard) resCard.classList.add('hidden');
+        if (ring) { ring.classList.remove('hidden'); void ring.offsetWidth; ring.classList.add('ring-animate'); } 
         btn.style.visibility = 'hidden'; 
     } 
     else { 
         document.getElementById('blockShortInstructions').classList.remove('invisible'); 
+        if (timerWrapper) timerWrapper.classList.remove('hidden');
         disp.classList.remove('hidden'); 
-        if(tip) { tip.classList.remove('hidden'); tip.classList.add('invisible'); } 
-        if(targetDisp && currentTargets.length > 0) targetDisp.classList.remove('hidden'); 
-        if(ring) { ring.classList.add('hidden'); ring.classList.remove('ring-animate'); } 
+        if (tip) { tip.classList.remove('hidden'); tip.classList.add('invisible'); } 
+        if (targetDisp && currentTargets.length > 0) targetDisp.classList.remove('hidden'); 
+        if (trackerBox) trackerBox.classList.toggle('hidden', currentBlockMetricType === 'NONE');
+        if (resCard) resCard.classList.add('hidden');
+        if (ring) { ring.classList.add('hidden'); ring.classList.remove('ring-animate'); } 
         btn.style.visibility = 'visible'; 
     }
   
@@ -1581,6 +2166,8 @@ function loadDatabase() {
             let minDuration = isNaN(minDurRaw) ? 10 : minDurRaw;
             let academyRaw = r.length > 10 && r[10] ? r[10].trim().toUpperCase().replace('Á', 'A') : "NIE";
             let isAcademy = (academyRaw === "ANO" || academyRaw === "YES" || academyRaw === "TRUE");
+            let metricRaw = r.length > 11 && r[11] ? r[11].trim().toUpperCase() : "NONE";
+            let metricType = ['HITS', 'CHECKOUT', 'COUNT', 'NONE'].includes(metricRaw) ? metricRaw : "NONE";
 
             const gameObj = {
                 uid: `${cat}|${r[1].trim()}|${targetsRaw}`,
@@ -1591,7 +2178,8 @@ function loadDatabase() {
                 targets: targetsArr,
                 phases: phasesArr,
                 minDuration: minDuration,
-                isAcademy: isAcademy
+                isAcademy: isAcademy,
+                metricType: metricType
             };
 
             gamesDB[cat].push(gameObj);
