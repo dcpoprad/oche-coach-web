@@ -19,7 +19,7 @@
     <header class="lobby-header"><img src="https://raw.githubusercontent.com/dcpoprad/dc-poprad-assets/main/OC_logo.png" alt="Oche Coach Logo" class="app-logo onboarding-logo"></header>
     <main class="onboarding-content">
       <h1 id="t_welcomeTitle">WELCOME</h1>
-      <p id="t_welcomeText">Pure zen training. No counting, no scoring. Just you and the board.</p>
+      <p id="t_welcomeText">Structured darts training with instant hit tracking, personal bests, and real progress.</p>
     </main>
     <nav class="action-area" style="flex-direction: column; align-items: center;">
       <button id="btnPremiumLogin" class="btn-primary btn-green-primary" style="margin-bottom: 15px;">PREMIUM</button>
@@ -29,6 +29,15 @@
 
   <div id="lobbyView" class="app-container hidden">
     <header class="lobby-header dynamic-logo-header"><img src="https://raw.githubusercontent.com/dcpoprad/dc-poprad-assets/main/OC_logo.png" alt="Oche Coach Logo" class="app-logo"></header>
+
+    <div id="coachRecoBanner" class="coach-reco-banner hidden">
+      <div class="coach-reco-left">
+        <span class="coach-reco-tag" id="t_recoTag">COACH ODPORÚČA</span>
+        <span class="coach-reco-text" id="coachRecoText">Doubles</span>
+      </div>
+      <span class="coach-reco-arrow">→</span>
+    </div>
+
     <div class="selection-group"><h3 id="t_duration">DURATION</h3>
       <div class="tile-grid">
         <div class="tile time-tile" data-val="30">30 MIN</div><div class="tile time-tile" data-val="45">45 MIN</div><div class="tile time-tile" data-val="60">60 MIN</div><div class="tile time-tile" data-val="90">90 MIN</div><div class="tile time-tile ultimate-mode" data-val="180">ULTIMATE<br>3 x 60 MIN</div>
@@ -221,8 +230,8 @@
       <p id="blockShortInstructions">Instructions</p>
       <div id="coachTipBox" class="coach-tip hidden"><span class="coach-tip-label">COACH TIP:</span><p id="t_coachTipText">Medzi blokmi si daj krátku pauzu. Vypni sústredenie, napi sa a zves ruky.</p></div>
     </header>
-    <main>
-      <div class="timer-wrapper">
+    <main class="timer-main">
+      <div id="timerWrapper" class="timer-wrapper">
         <svg id="completionRing" class="hidden" viewBox="0 0 200 200">
           <defs><mask id="ringMask"><circle cx="100" cy="100" r="90" stroke="white" stroke-width="16" fill="none" stroke-dasharray="565.49" stroke-dashoffset="565.49" transform="rotate(-90 100 100)" class="mask-circle" /></mask></defs>
           <circle cx="100" cy="100" r="90" stroke="rgba(255,255,255,0.05)" stroke-width="12" fill="none" stroke-dasharray="2.5 6.9247" />
@@ -233,28 +242,69 @@
 
         <div id="timerDisplay" class="timer">00:00</div>
       </div>
+
+      <!-- ZÁPIS ZÁSAHOV POČAS BLOKU -->
+      <div id="drillTrackerBox" class="drill-tracker-box hidden">
+        <div class="drill-live-bar">
+          <div class="drill-live-info">
+            <span id="drillLiveStat" class="drill-live-stat">0 / 0 (0.0%)</span>
+            <span id="drillLivePb" class="drill-live-pb"></span>
+          </div>
+          <button id="btnDrillUndo" class="drill-undo-btn" disabled>↶ UNDO</button>
+        </div>
+
+        <div id="drillHitsBtns" class="drill-btn-grid drill-grid-4 hidden">
+          <button class="drill-tap-btn" data-val="0">0</button>
+          <button class="drill-tap-btn" data-val="1">1</button>
+          <button class="drill-tap-btn" data-val="2">2</button>
+          <button class="drill-tap-btn" data-val="3">3</button>
+        </div>
+
+        <div id="drillCheckoutBtns" class="drill-btn-grid drill-grid-2 hidden">
+          <button class="drill-tap-btn drill-btn-miss" data-val="0" id="btnDrillCoMiss">✕ MINUL</button>
+          <button class="drill-tap-btn drill-btn-hit" data-val="1" id="btnDrillCoHit">✓ ZATVORENÉ</button>
+        </div>
+
+        <div id="drillCountBtns" class="drill-btn-grid drill-grid-1 hidden">
+          <button class="drill-tap-btn drill-btn-hit" data-val="1" id="btnDrillCountAdd">+1 SPLNENÉ</button>
+        </div>
+      </div>
+
+      <!-- VÝSLEDOK DOKONČENÉHO BLOKU -->
+      <div id="blockResultCard" class="block-result-card hidden">
+        <div class="block-res-top">
+          <span id="t_blockResLabel" class="block-res-label">VÝSLEDOK BLOKU</span>
+          <span id="blockResPbBadge" class="block-res-pb hidden">★ OSOBNÝ REKORD</span>
+        </div>
+        <div id="blockResMain" class="block-res-main">0.0%</div>
+        <div id="blockResSub" class="block-res-sub">0 / 0</div>
+        <div id="blockResCompare" class="block-res-compare"></div>
+      </div>
     </main>
     <nav class="controls-vertical"><button id="mainBtn" class="btn-primary">|| PAUSE</button></nav>
   </div>
 
   <div id="summaryView" class="app-container hidden">
     <header class="lobby-header dynamic-logo-header"><img src="https://raw.githubusercontent.com/dcpoprad/dc-poprad-assets/main/OC_logo.png" alt="Oche Coach Logo" class="app-logo"></header>
-    <main style="width: 100%; max-width: 400px; margin: auto;">
-      <h1 id="t_summaryTitle" style="font-family: 'Oswald', sans-serif; font-size: 2.3rem; margin: 0 0 5px 0; text-transform: uppercase; color: var(--gold); letter-spacing: 1.5px;">SESSION COMPLETE</h1>
-      <h2 id="summaryDynamicText" style="font-family: 'Oswald', sans-serif; color: #fff; font-size: 1.1rem; margin: 0 0 25px 0; text-transform: uppercase;">Great 60-minute session!</h2>
-      <div class="coach-tip" style="margin-bottom: 25px; border-color: rgba(223, 177, 91, 0.4);">
+    <main class="summary-main">
+      <h1 id="t_summaryTitle" style="font-family: 'Oswald', sans-serif; font-size: 2.1rem; margin: 0 0 4px 0; text-transform: uppercase; color: var(--gold); letter-spacing: 1.5px;">SESSION COMPLETE</h1>
+      <h2 id="summaryDynamicText" style="font-family: 'Oswald', sans-serif; color: #fff; font-size: 1.05rem; margin: 0 0 14px 0; text-transform: uppercase;">Great 60-minute session!</h2>
+
+      <div id="summaryDrillsBox" class="summary-drills-box hidden"></div>
+
+      <div id="summaryQuoteBox" class="coach-tip" style="margin: 0 auto 14px auto; width: 100%; max-width: 100%; box-sizing: border-box; padding: 12px 14px; border-color: rgba(223, 177, 91, 0.4);">
         <span class="coach-tip-label" style="color: var(--gold);">COACH:</span>
         <p id="t_summaryQuote">"You are on a great path..."</p>
       </div>
-      <div style="background-color: var(--bg-dark); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; padding: 15px; display: flex; justify-content: space-around; box-shadow: 0 4px 15px rgba(0,0,0,0.2);">
+      <div style="background-color: var(--bg-dark); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; padding: 12px; display: flex; justify-content: space-around; box-shadow: 0 4px 15px rgba(0,0,0,0.2);">
          <div>
-            <div id="t_statsWeek" style="color: var(--text-dim); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px;">This week:</div>
-            <div id="statWeekVal" style="color: var(--copper); font-family: 'Oswald', sans-serif; font-size: 1.5rem; font-weight: 700;">0h 0m</div>
+            <div id="t_statsWeek" style="color: var(--text-dim); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px;">This week:</div>
+            <div id="statWeekVal" style="color: var(--copper); font-family: 'Oswald', sans-serif; font-size: 1.4rem; font-weight: 700;">0h 0m</div>
          </div>
          <div style="width: 1px; background-color: rgba(255,255,255,0.1);"></div>
          <div>
-            <div id="t_statsMonth" style="color: var(--text-dim); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px;">This month:</div>
-            <div id="statMonthVal" style="color: var(--copper); font-family: 'Oswald', sans-serif; font-size: 1.5rem; font-weight: 700;">0h 0m</div>
+            <div id="t_statsMonth" style="color: var(--text-dim); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px;">This month:</div>
+            <div id="statMonthVal" style="color: var(--copper); font-family: 'Oswald', sans-serif; font-size: 1.4rem; font-weight: 700;">0h 0m</div>
          </div>
       </div>
     </main>
@@ -346,7 +396,7 @@
       <ul style="color: var(--text-dim); font-family: 'Roboto', sans-serif; font-size: 0.95rem; line-height: 1.5; padding-left: 20px; margin-bottom: 25px; width: 100%; box-sizing: border-box; text-align: left;">
         <li id="t_salesPoint1" style="margin-bottom: 8px;">Prístup k 45, 60, 90 min. blokom a Ultimátnemu režimu</li>
         <li id="t_salesPoint2" style="margin-bottom: 8px;">Odomknutý najkomplexnejší MIX režim a OCHE 57 SKILL TEST</li>
-        <li id="t_salesPoint3">Podrobné ukladanie histórie a štatistík</li>
+        <li id="t_salesPoint3">Podrobné ukladanie histórie, osobných rekordov a trendov</li>
       </ul>
 
       <div style="background: var(--bg-dark); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 15px 20px; margin: 0 auto 20px auto; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 200px;">
@@ -357,6 +407,22 @@
       <button id="btnBuyPremium" class="btn-primary btn-green-primary" style="width: 100%; margin: 0 0 15px 0; font-size: 1.2rem;">ZÍSKAŤ PREMIUM</button>
       
       <a href="#" id="btnSalesToProfile" style="color: var(--text-dim); font-family: 'Roboto', sans-serif; text-decoration: underline; font-size: 0.85rem; transition: color 0.2s;">Môj profil / Odhlásiť sa</a>
+    </div>
+  </div>
+
+  <!-- JEDNORAZOVÝ OZNAM NOVINIEK (v5) -->
+  <div id="whatsNewModal" class="app-container hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.86); z-index: 110; justify-content: center; align-items: center; padding: 20px; box-sizing: border-box;">
+    <div class="auth-box" style="background: var(--bg-main); border: 1px solid var(--gold); border-radius: 12px; padding: 24px 20px; width: 100%; max-width: 400px; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.85); box-sizing: border-box; text-align: center;">
+      <button id="closeWhatsNewBtn" class="btn-top-corner" style="top: 10px; right: 10px; opacity: 1;"><span class="x-icon" style="color: var(--text-dim);">✕</span></button>
+      <div style="font-family: 'Oswald', sans-serif; color: var(--gold); font-size: 0.8rem; letter-spacing: 2px; margin-bottom: 4px;">UPDATE</div>
+      <h2 id="t_wnTitle" style="font-family: 'Oswald', sans-serif; color: #fff; font-size: 1.7rem; margin: 0 0 10px 0; text-transform: uppercase;">ČO JE NOVÉ V OCHE COACH</h2>
+      <p id="t_wnSub" style="color: var(--text-dim); font-size: 0.9rem; margin: 0 0 16px 0; line-height: 1.4;">Tréning teraz meria tvoje reálne výsledky bez zdržiavania:</p>
+      <ul class="wn-list">
+        <li id="t_wnP1"><strong>Zápis na 1 ťuk:</strong> po návšteve ťukneš zásahy (0–3) alebo zatvorenie.</li>
+        <li id="t_wnP2"><strong>Osobné rekordy:</strong> po každom bloku vidíš porovnanie s minulým pokusom.</li>
+        <li id="t_wnP3"><strong>Inteligentné odporúčanie:</strong> z nahádzaných dát appka poradí, čo trénovať nabudúce.</li>
+      </ul>
+      <button id="btnWhatsNewOk" class="btn-primary" style="width: 100%; font-size: 1.2rem; margin-top: 8px;">SUPER, IDEM NA ČIARU</button>
     </div>
   </div>
 
