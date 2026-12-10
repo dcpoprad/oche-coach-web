@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oche-coach-v9';
+const CACHE_NAME = 'oche-coach-v10';
 
 // 1. INŠTALÁCIA - Stiahne nové súbory do novej pamäte
 self.addEventListener('install', event => {
