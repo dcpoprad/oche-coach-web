@@ -30,6 +30,11 @@
   <div id="lobbyView" class="app-container hidden">
     <header class="lobby-header dynamic-logo-header"><img src="https://raw.githubusercontent.com/dcpoprad/dc-poprad-assets/main/OC_logo.png" alt="Oche Coach Logo" class="app-logo"></header>
 
+    <div id="updateBanner" class="update-banner hidden">
+      <span id="t_updateText">Nová verzia pripravená</span>
+      <button id="btnApplyUpdate" class="update-banner-btn">OBNOVIŤ</button>
+    </div>
+
     <div id="coachRecoBanner" class="coach-reco-banner hidden">
       <div class="coach-reco-left">
         <span class="coach-reco-tag" id="t_recoTag">COACH ODPORÚČA</span>
@@ -51,8 +56,8 @@
     <div class="selection-group"><h3 id="t_tournament">SPECIAL</h3>
       <div class="tile-grid">
         <div class="tile tourney-tile special-tile" id="warmUpSeqBtn" data-val="15">15 MIN WARM-UP</div>
+        <div class="tile special-tile academy-tile" id="academyLobbyBtn">AKADÉMIA</div>
         <div class="tile special-tile oche57-tile" id="oche57LobbyBtn">OCHE 57</div>
-        <div class="tile special-tile academy-tile hidden" id="academyLobbyBtn">AKADÉMIA</div>
       </div>
     </div>
     <div class="action-area"><button id="enterBtn" class="btn-primary" disabled>GO TO OCHE</button></div>
@@ -63,7 +68,7 @@
     <button id="academyBackBtn" class="btn-top-corner" style="left: 15px; right: auto;"><span class="x-icon">←</span><span class="x-text" id="t_acadBack">BACK</span></button>
     <header class="academy-header">
       <h1 id="t_acadTitle">AKADÉMIA DC POPRAD</h1>
-      <p id="t_acadSub">Špeciálny tréningový režim</p>
+      <p id="t_acadSub">Klubový tréning</p>
     </header>
 
     <main class="academy-body">
@@ -121,7 +126,7 @@
       <div id="acadChoiceMsg" class="save-status-msg"></div>
     </main>
     <nav class="controls-vertical">
-      <button id="btnAcadGoJdc" class="btn-primary" style="margin-bottom: 12px;">SPUSTIŤ OCHE 57</button>
+      <button id="btnAcadGoJdc" class="btn-primary" style="margin-bottom: 12px;">OCHE 57 TEST</button>
       <button id="btnAcadSaveNoJdc" class="btn-secondary">ULOŽIŤ BEZ TESTU</button>
     </nav>
   </div>
@@ -436,7 +441,7 @@
     </div>
   </div>
 
-  <!-- JEDNORAZOVÝ OZNAM NOVINIEK (v5) -->
+  <!-- OZNAM NOVINIEK -->
   <div id="whatsNewModal" class="app-container hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.86); z-index: 110; justify-content: center; align-items: center; padding: 20px; box-sizing: border-box;">
     <div class="auth-box" style="background: var(--bg-main); border: 1px solid var(--gold); border-radius: 12px; padding: 24px 20px; width: 100%; max-width: 400px; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.85); box-sizing: border-box; text-align: center;">
       <button id="closeWhatsNewBtn" class="btn-top-corner" style="top: 10px; right: 10px; opacity: 1;"><span class="x-icon" style="color: var(--text-dim);">✕</span></button>
@@ -454,11 +459,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="script.js"></script>
-  <script>
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js');
-    }
-  </script>  
 
   <div id="pwaInstallModal" class="hidden" style="position: fixed; bottom: 15px; left: 50%; transform: translate(-50%, 0); width: calc(100% - 30px); max-width: 450px; background: var(--bg-dark); z-index: 9999; display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; box-sizing: border-box; border: 1px solid var(--copper); border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.8); transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
     <div style="display: flex; align-items: center; overflow: hidden; flex-grow: 1;">
