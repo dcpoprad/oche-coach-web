@@ -25,11 +25,11 @@ body, html { margin: 0; padding: 0; height: 100%; background-color: var(--bg-mai
 .ultimate-mode { color: var(--gold); border-color: rgba(223, 177, 91, 0.3); }
 .ultimate-mode.active { background-color: var(--gold); color: var(--bg-dark); border-color: var(--gold); box-shadow: 0 0 15px rgba(223, 177, 91, 0.6); }
 
-/* Kompaktný riadok SPECIAL (Warm-Up + OCHE 57 + Akadémia) */
-.special-tile { flex: 1 1 30%; font-size: 0.95rem; padding: 14px 6px; }
+/* Sekcia SPECIAL (hore Warm-Up + Akadémia, dole široký OCHE 57) */
+.special-tile { flex: 1 1 calc(50% - 6px); font-size: 0.95rem; padding: 14px 6px; }
 .tourney-tile { color: var(--copper); border-color: rgba(213, 179, 154, 0.3); }
 .tourney-tile.active { background-color: var(--copper); color: var(--bg-dark); }
-.oche57-tile { color: var(--gold); border-color: rgba(223, 177, 91, 0.35); }
+.oche57-tile { flex: 1 1 100%; color: var(--gold); border-color: rgba(223, 177, 91, 0.35); }
 .oche57-tile:active { background-color: var(--gold); color: var(--bg-dark); }
 .academy-tile { color: #38bdf8; border-color: rgba(56, 189, 248, 0.45); }
 .academy-tile:active { background-color: #38bdf8; color: var(--bg-dark); }
@@ -37,6 +37,12 @@ body, html { margin: 0; padding: 0; height: 100%; background-color: var(--bg-mai
 .tile.disabled { opacity: 0.5; filter: grayscale(100%); position: relative; }
 .tile.disabled::after { content: "🔒"; position: absolute; top: 4px; right: 5px; font-size: 0.75rem; opacity: 0.85; }
 .tile-subhint { font-size: 0.65rem; font-weight: 400; opacity: 0.75; margin-top: 3px; text-transform: none; letter-spacing: 0.2px; }
+
+/* AKTUALIZAČNÝ PRÚŽOK V LOBBY */
+.update-banner { width: 100%; max-width: 400px; background: rgba(30, 45, 58, 0.95); border: 1px solid var(--gold); border-radius: 8px; padding: 6px 10px; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 6px 0; flex-shrink: 0; }
+.update-banner span { font-size: 0.82rem; color: var(--gold); font-weight: 500; text-align: left; }
+.update-banner-btn { background: var(--gold); color: var(--bg-dark); border: none; border-radius: 6px; padding: 5px 12px; font-family: 'Oswald', sans-serif; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.8px; cursor: pointer; text-transform: uppercase; flex-shrink: 0; }
+.update-banner-btn:active { transform: scale(0.96); }
 
 /* ODPORÚČANIE V LOBBY */
 .coach-reco-banner { width: 100%; max-width: 400px; background: rgba(30, 45, 58, 0.95); border: 2px solid var(--color-red); border-radius: 8px; padding: 6px 10px; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; cursor: pointer; margin: 0 0 4px 0; text-align: left; transition: transform 0.1s ease; flex-shrink: 0; }
