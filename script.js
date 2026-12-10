@@ -26,9 +26,14 @@ let sessionDrillResults = [];
 let recommendedFocus = null;
 let recommendedReasonKey = null;
 let zeroWaitTimeout = null;
-const WHATS_NEW_KEY = 'ocheCoach_seenUpdate_v5';
+const WHATS_NEW_KEY = 'ocheCoach_seenUpdate_v6_count';
+const WHATS_NEW_MAX_VIEWS = 3;
+let whatsNewShownThisLoad = false;
 let cachedProfileDrills = [];
 let profSelectedCat = 'ALL';
+
+// --- STAV AKTUALIZÁCIE SERVICE WORKERA ---
+let swWaitingWorker = null;
 
 // 57-šípková sekvencia (18 + 21 + 18)
 const JDC_STEPS = [];
@@ -119,8 +124,12 @@ const dict = {
         installTitle: "Install Oche Coach",
         installText: "Add app to home screen",
         btnInstall: "INSTALL",
+        updateReady: "New version available",
+        btnUpdate: "REFRESH",
         // Academy & OCHE 57
-        acadLobby: "ACADEMY", acadTitle: "ACADEMY DC POPRAD", acadSub: "Youth training program",
+        acadLobby: "ACADEMY", acadTitle: "ACADEMY DC POPRAD", acadSub: "Club training",
+        acadNeedAuth: "Log in or create a free account to enter Academy.",
+        acadNeedProfile: "Name and e-mail are required for Academy.",
         acadTypeLabel: "TRAINING TYPE", acadClub: "CLUB", acadHome: "HOME", acadHomeHint: "includes OCHE 57",
         acadClubWait: "waiting for coach", acadClubLive: "session active",
         acadDurLabel: "DURATION", btnStartAcad: "START TRAINING",
@@ -129,7 +138,7 @@ const dict = {
         adminActive: "CLUB SESSION: ACTIVE", adminInactive: "CLUB SESSION: INACTIVE",
         btnStartSession: "START CLUB SESSION", btnStopSession: "END CLUB SESSION",
         acadDoneTitle: "TRAINING COMPLETE", acadDoneSub: "Great work at the oche! Do you want to add OCHE 57 SKILL TEST?",
-        btnAcadGoJdc: "START OCHE 57", btnAcadSaveNoJdc: "SAVE WITHOUT TEST",
+        btnAcadGoJdc: "OCHE 57 TEST", btnAcadSaveNoJdc: "SAVE WITHOUT TEST",
         jdcSec1: "SECTION 1: 10–15", jdcSec2: "SECTION 2: DOUBLES", jdcSec3: "SECTION 3: 15–20",
         jdcHint3: "3 DARTS AT NUMBER", jdcHint1: "1 DART AT DOUBLE (+50)", jdcHintBull: "1 DART AT RED BULL (+100)",
         jdcScoreLabel: "SCORE", jdcResTitle: "TEST COMPLETE",
@@ -194,8 +203,12 @@ const dict = {
         installTitle: "Nainštaluj si appku",
         installText: "Pridaj si appku na plochu",
         btnInstall: "INSTALL",
+        updateReady: "Nová verzia pripravená",
+        btnUpdate: "OBNOVIŤ",
         // Academy & OCHE 57
-        acadLobby: "AKADÉMIA", acadTitle: "AKADÉMIA DC POPRAD", acadSub: "Mládežnícky tréningový režim",
+        acadLobby: "AKADÉMIA", acadTitle: "AKADÉMIA DC POPRAD", acadSub: "Klubový tréning",
+        acadNeedAuth: "Pre vstup do Akadémie sa prihlás alebo vytvor bezplatné konto.",
+        acadNeedProfile: "Pre vstup do Akadémie je potrebné meno a e-mail.",
         acadTypeLabel: "TYP TRÉNINGU", acadClub: "KLUBOVÝ", acadHome: "DOMÁCI", acadHomeHint: "vrátane OCHE 57",
         acadClubWait: "čaká na trénera", acadClubLive: "tréning aktívny",
         acadDurLabel: "DĹŽKA TRÉNINGU", btnStartAcad: "ŠTART TRÉNINGU",
@@ -204,7 +217,7 @@ const dict = {
         adminActive: "KLUBOVÝ TRÉNING: AKTÍVNY", adminInactive: "KLUBOVÝ TRÉNING: NEAKTÍVNY",
         btnStartSession: "SPUSTIŤ KLUBOVÝ TRÉNING", btnStopSession: "UKONČIŤ KLUBOVÝ TRÉNING",
         acadDoneTitle: "TRÉNING DOKONČENÝ", acadDoneSub: "Skvelá práca na čiare! Chceš teraz pridať aj OCHE 57 SKILL TEST?",
-        btnAcadGoJdc: "SPUSTIŤ OCHE 57", btnAcadSaveNoJdc: "ULOŽIŤ BEZ TESTU",
+        btnAcadGoJdc: "OCHE 57 TEST", btnAcadSaveNoJdc: "ULOŽIŤ BEZ TESTU",
         jdcSec1: "SEKCIA 1: 10–15", jdcSec2: "SEKCIA 2: DOUBLES", jdcSec3: "SEKCIA 3: 15–20",
         jdcHint3: "3 ŠÍPKY NA ČÍSLO", jdcHint1: "1 ŠÍPKA NA DOUBLE (+50)", jdcHintBull: "1 ŠÍPKA NA ČERVENÝ BULL (+100)",
         jdcScoreLabel: "SKÓRE", jdcResTitle: "TEST UKONČENÝ",
@@ -296,6 +309,8 @@ function applyLanguage() {
     if(document.getElementById('regPasswordConfirm')) document.getElementById('regPasswordConfirm').placeholder = d.phPassConf;
     if(document.getElementById('btnShowReset')) document.getElementById('btnShowReset').innerText = d.forgotPass;
     if(document.getElementById('btnResetSubmit')) document.getElementById('btnResetSubmit').innerText = d.btnReset;
+    if(document.getElementById('t_updateText')) document.getElementById('t_updateText').innerText = d.updateReady;
+    if(document.getElementById('btnApplyUpdate')) document.getElementById('btnApplyUpdate').innerText = d.btnUpdate;
 
     // Academy & OCHE 57 preklady
     if(document.getElementById('academyLobbyBtn')) document.getElementById('academyLobbyBtn').innerText = d.acadLobby;
@@ -435,11 +450,16 @@ function checkOnboarding() {
 
 function maybeShowWhatsNew() {
     try {
-        if (localStorage.getItem(WHATS_NEW_KEY) === 'true') return;
+        if (whatsNewShownThisLoad) return;
+        const seenCount = parseInt(localStorage.getItem(WHATS_NEW_KEY) || '0', 10);
+        if (seenCount >= WHATS_NEW_MAX_VIEWS) return;
         const lobbyVisible = !document.getElementById('lobbyView').classList.contains('hidden');
         if (!lobbyVisible) return;
         const modal = document.getElementById('whatsNewModal');
-        if (modal) modal.classList.remove('hidden');
+        if (modal) {
+            whatsNewShownThisLoad = true;
+            modal.classList.remove('hidden');
+        }
     } catch (e) {}
 }
 
@@ -1581,9 +1601,23 @@ async function finishOche57() {
 function setupEventListeners() {
     document.getElementById('langToggle').addEventListener('click', () => { currentLang = currentLang === 'EN' ? 'SK' : 'EN'; applyLanguage(); if(selectedFocus) updateHintTexts(); });
 
-    // Oznam noviniek (v5)
+    // 1-kliková aktualizácia z Lobby
+    const btnApplyUpdate = document.getElementById('btnApplyUpdate');
+    if (btnApplyUpdate) {
+        btnApplyUpdate.addEventListener('click', () => {
+            if (swWaitingWorker) {
+                swWaitingWorker.postMessage({ type: 'SKIP_WAITING' });
+            }
+            window.location.reload();
+        });
+    }
+
+    // Oznam noviniek (zobrazí sa 3×)
     const closeWhatsNew = () => {
-        try { localStorage.setItem(WHATS_NEW_KEY, 'true'); } catch (e) {}
+        try {
+            const seenCount = parseInt(localStorage.getItem(WHATS_NEW_KEY) || '0', 10);
+            localStorage.setItem(WHATS_NEW_KEY, String(seenCount + 1));
+        } catch (e) {}
         const m = document.getElementById('whatsNewModal');
         if (m) m.classList.add('hidden');
     };
@@ -1754,6 +1788,7 @@ function setupEventListeners() {
         document.getElementById('onboardingView').classList.add('hidden'); 
         document.getElementById('lobbyView').classList.remove('hidden'); 
         applyFreemiumLocks();
+        maybeShowWhatsNew();
     });
 
     const btnPremium = document.getElementById('btnPremiumLogin');
@@ -1920,8 +1955,21 @@ function setupEventListeners() {
         startOche57('standalone');
     });
 
-    // Akadémia z Lobby
+    // Akadémia z Lobby (všetci prihlásení s menom a e-mailom, aj Free)
     document.getElementById('academyLobbyBtn').addEventListener('click', () => {
+        if (!currentUserProfile) {
+            authModal.classList.remove('hidden');
+            tabLogin.click();
+            authMessage.style.color = "var(--gold)";
+            authMessage.innerText = dict[currentLang].acadNeedAuth;
+            return;
+        }
+        const hasName = ((currentUserProfile.first_name || '').trim().length > 0) || ((currentUserProfile.last_name || '').trim().length > 0);
+        const hasEmail = (currentUserProfile.email || '').trim().length > 0;
+        if (!hasName || !hasEmail) {
+            showDevToast(dict[currentLang].acadNeedProfile);
+            return;
+        }
         openAcademyView();
     });
 
@@ -2219,7 +2267,6 @@ function openSalesModal() {
 
 function applyFreemiumLocks() {
     const isPremium = currentUserProfile && currentUserProfile.is_premium;
-    const isAcademyUser = currentUserProfile && (currentUserProfile.is_dc_junior || currentUserProfile.is_admin);
     
     document.querySelectorAll('.time-tile').forEach(tile => {
         const val = parseInt(tile.getAttribute('data-val'));
@@ -2249,8 +2296,7 @@ function applyFreemiumLocks() {
 
     const acadBtn = document.getElementById('academyLobbyBtn');
     if (acadBtn) {
-        if (isAcademyUser) acadBtn.classList.remove('hidden');
-        else acadBtn.classList.add('hidden');
+        acadBtn.classList.remove('hidden');
     }
     
     checkRequirements();
@@ -2503,6 +2549,45 @@ async function sparujDCID(userId, firstName, lastName, email) {
     } catch (error) { console.error("Chyba párovania:", error); }
 }
 
+// --- SERVICE WORKER & 1-KLIKOVÁ AKTUALIZÁCIA ---
+function showUpdateBanner() {
+    const banner = document.getElementById('updateBanner');
+    if (banner) banner.classList.remove('hidden');
+}
+
+function initServiceWorkerUpdates() {
+    if (!('serviceWorker' in navigator)) return;
+    const hadController = !!navigator.serviceWorker.controller;
+
+    navigator.serviceWorker.register('sw.js').then(reg => {
+        if (reg.waiting && hadController) {
+            swWaitingWorker = reg.waiting;
+            showUpdateBanner();
+        }
+        reg.addEventListener('updatefound', () => {
+            const newWorker = reg.installing;
+            if (!newWorker) return;
+            newWorker.addEventListener('statechange', () => {
+                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                    swWaitingWorker = newWorker;
+                    showUpdateBanner();
+                }
+            });
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                reg.update().catch(() => {});
+            }
+        });
+    }).catch(err => console.error('SW registrácia chyba:', err));
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadController) {
+            showUpdateBanner();
+        }
+    });
+}
+
 let deferredPrompt;
 window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -2553,3 +2638,4 @@ window.addEventListener('appinstalled', () => {
     deferredPrompt = null;
 });
 loadDatabase();
+initServiceWorkerUpdates();
