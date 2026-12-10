@@ -26,7 +26,7 @@ body, html { margin: 0; padding: 0; height: 100%; background-color: var(--bg-mai
 .ultimate-mode.active { background-color: var(--gold); color: var(--bg-dark); border-color: var(--gold); box-shadow: 0 0 15px rgba(223, 177, 91, 0.6); }
 
 /* Sekcia SPECIAL (hore Warm-Up + Akadémia, dole široký OCHE 57) */
-.special-tile { flex: 1 1 calc(50% - 6px); font-size: 0.95rem; padding: 14px 6px; }
+.special-tile { flex: 1 1 calc(50% - 6px); box-sizing: border-box; font-size: 0.95rem; padding: 14px 6px; }
 .tourney-tile { color: var(--copper); border-color: rgba(213, 179, 154, 0.3); }
 .tourney-tile.active { background-color: var(--copper); color: var(--bg-dark); }
 .oche57-tile { flex: 1 1 100%; color: var(--gold); border-color: rgba(223, 177, 91, 0.35); }
