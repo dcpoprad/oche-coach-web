@@ -15,6 +15,8 @@ let nextAcademyEvent = null;
 
 let jdcContext = 'standalone'; // 'standalone' (jdc_logs) alebo 'academy' (academy_logs)
 let jdcHistory = [];
+let lastJdcResult = null;
+let top3Period = 'all';
 
 // --- STAV MERANIA BLOKOV A ODPORÚČANÍ ---
 let currentBlockMetricType = 'NONE';
@@ -34,6 +36,7 @@ let profSelectedCat = 'ALL';
 
 // --- STAV AKTUALIZÁCIE SERVICE WORKERA ---
 let swWaitingWorker = null;
+let swUpdateTriggered = false;
 
 // 57-šípková sekvencia (18 + 21 + 18)
 const JDC_STEPS = [];
@@ -145,6 +148,21 @@ const dict = {
         jdcNextRank: "pts to", jdcMaxRank: "TOP RANK ACHIEVED!",
         savingDb: "Saving result...", savedDb: "✓ Saved to database", saveErrDb: "Save error: ",
         confirmExitJdc: "Exit OCHE 57 SKILL TEST? Current progress will be lost.",
+        // TOP 3, Share & OCHE 57 Unlock
+        top3Title: "TOP 3 OCHE 57",
+        top3All: "ALL-TIME",
+        top3Month: "MONTH",
+        top3Empty: "Open podium spot…",
+        btnShareResult: "SHARE RESULT",
+        shareGenerating: "PREPARING CARD...",
+        shareDownloaded: "RESULT CARD SAVED",
+        o57LockTitle: "OCHE 57 SKILL TEST",
+        o57LockSub: "Direct Lobby access is for Premium players. With a FREE account you can still unlock it for free:",
+        o57LockFreeTag: "FREE VIA ACADEMY",
+        o57LockFreeText: "Complete a 30-min training block in Academy and the app will automatically launch OCHE 57 — including TOP 3 & share card.",
+        o57LockGoAcad: "GO TO ACADEMY",
+        o57LockOr: "OR",
+        o57LockPremText: "Want instant access to OCHE 57 anytime without waiting?",
         // Drill Tracking & Coach Recommendations
         recoTag: "TIP:",
         recoDrop: "form dip",
@@ -224,6 +242,21 @@ const dict = {
         jdcNextRank: "bodov do", jdcMaxRank: "MAXIMÁLNY STUPEŇ!",
         savingDb: "Ukladám výsledok...", savedDb: "✓ Uložené do databázy", saveErrDb: "Chyba ukladania: ",
         confirmExitJdc: "Ukončiť OCHE 57 SKILL TEST? Aktuálny progres sa stratí.",
+        // TOP 3, Share & OCHE 57 Unlock
+        top3Title: "TOP 3 OCHE 57",
+        top3All: "CELKOVO",
+        top3Month: "MESIAC",
+        top3Empty: "Voľné miesto na pódiu…",
+        btnShareResult: "ZDIEĽAŤ VÝSLEDOK",
+        shareGenerating: "PRIPRAVUJEM KARTU...",
+        shareDownloaded: "KARTA ULOŽENÁ DO ZARIADENIA",
+        o57LockTitle: "OCHE 57 SKILL TEST",
+        o57LockSub: "Samostatný test z Lobby je pre Premium hráčov. Aj s FREE kontom si ho však vieš odomknúť zadarmo:",
+        o57LockFreeTag: "ZDARMA CEZ AKADÉMIU",
+        o57LockFreeText: "Odtrénuj 30-min blok v Akadémii a na záver ťa appka automaticky pustí na OCHE 57 – vrátane zápisu do TOP 3 a zdieľacej karty.",
+        o57LockGoAcad: "ÍSŤ DO AKADÉMIE",
+        o57LockOr: "ALEBO",
+        o57LockPremText: "Chceš hádzať OCHE 57 kedykoľvek hneď bez čakania?",
         // Drill Tracking & Coach Recommendations
         recoTag: "TIP:",
         recoDrop: "pokles",
@@ -330,6 +363,20 @@ function applyLanguage() {
     if(document.getElementById('t_jdcExit')) document.getElementById('t_jdcExit').innerText = d.exit;
     if(document.getElementById('t_jdcScoreLabel')) document.getElementById('t_jdcScoreLabel').innerText = d.jdcScoreLabel;
     if(document.getElementById('t_jdcResTitle')) document.getElementById('t_jdcResTitle').innerText = d.jdcResTitle;
+
+    // TOP 3, Share & OCHE 57 Unlock
+    if(document.getElementById('t_jdcTop3Title')) document.getElementById('t_jdcTop3Title').innerText = d.top3Title;
+    if(document.getElementById('t_top3All')) document.getElementById('t_top3All').innerText = d.top3All;
+    if(document.getElementById('t_top3Month')) document.getElementById('t_top3Month').innerText = d.top3Month;
+    if(document.getElementById('btnJdcShare')) document.getElementById('btnJdcShare').innerText = d.btnShareResult;
+    if(document.getElementById('t_o57LockTitle')) document.getElementById('t_o57LockTitle').innerText = d.o57LockTitle;
+    if(document.getElementById('t_o57LockSub')) document.getElementById('t_o57LockSub').innerText = d.o57LockSub;
+    if(document.getElementById('t_o57LockFreeTag')) document.getElementById('t_o57LockFreeTag').innerText = d.o57LockFreeTag;
+    if(document.getElementById('t_o57LockFreeText')) document.getElementById('t_o57LockFreeText').innerText = d.o57LockFreeText;
+    if(document.getElementById('btnO57GoAcademy')) document.getElementById('btnO57GoAcademy').innerText = d.o57LockGoAcad;
+    if(document.getElementById('t_o57LockOr')) document.getElementById('t_o57LockOr').innerText = d.o57LockOr;
+    if(document.getElementById('t_o57LockPremText')) document.getElementById('t_o57LockPremText').innerText = d.o57LockPremText;
+    if(document.getElementById('btnO57GoPremium')) document.getElementById('btnO57GoPremium').innerText = d.btnBuy;
 
     // Meranie blokov, odporúčanie a oznam noviniek
     if(document.getElementById('t_recoTag')) document.getElementById('t_recoTag').innerText = d.recoTag;
@@ -822,7 +869,6 @@ async function loadCoachRecommendation() {
             byDrill[key].push(Number(row.score_value));
         });
 
-        // 1. Hľadaj pokles v rámci rovnakého drilu (najnovší vs priemer predošlých)
         let worstCat = null;
         let worstDelta = -2.5;
         let stagnantCat = null;
@@ -857,7 +903,6 @@ async function loadCoachRecommendation() {
             return;
         }
 
-        // 2. Zanedbaná kategória v posledných 8 meraných blokoch (nezávisle od kalendára)
         const recent8 = data.slice(0, 8).map(r => r.category);
         const missingCat = MAIN_CATS.find(c => !recent8.includes(c));
         if (missingCat) {
@@ -867,7 +912,6 @@ async function loadCoachRecommendation() {
             return;
         }
 
-        // 3. Stagnujúca kategória alebo najdlhšie nehraná z hlavnej štvorice
         if (stagnantCat) {
             recommendedFocus = stagnantCat;
             recommendedReasonKey = 'recoStagnant';
@@ -1531,6 +1575,246 @@ function renderJdcUI() {
     document.getElementById('btnJdcUndo').disabled = jdcHistory.length === 0;
 }
 
+// --- TOP 3 PÓDIUM OCHE 57 ---
+async function loadOche57Top3(period = top3Period) {
+    top3Period = period;
+    const listEl = document.getElementById('jdcTop3List');
+    if (!listEl) return;
+    const d = dict[currentLang];
+
+    document.querySelectorAll('.jdc-top3-pill').forEach(p => {
+        p.classList.toggle('active', p.getAttribute('data-period') === period);
+    });
+
+    listEl.innerHTML = `<div class="jdc-top3-row empty-slot"><span class="top3-name">...</span></div>`;
+
+    try {
+        const { data, error } = await supabase.rpc('get_oche57_top3', { p_period: period });
+        const rows = (!error && Array.isArray(data)) ? data : [];
+        const medals = ['1.', '2.', '3.'];
+        let html = '';
+
+        for (let i = 0; i < 3; i++) {
+            const item = rows[i];
+            if (item) {
+                const sc = Number(item.best_score || 0);
+                const rank = getOche57Rank(sc).current;
+                const safeName = String(item.player_name || 'Hráč').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+                html += `
+                    <div class="jdc-top3-row">
+                        <div class="top3-left">
+                            <span class="top3-rank">${medals[i]}</span>
+                            <span class="top3-name">${safeName}</span>
+                        </div>
+                        <div class="top3-right">
+                            <span class="top3-badge" style="color:${rank.color}; background:${rank.bg};">${rank.name}</span>
+                            <span class="top3-score">${sc}</span>
+                        </div>
+                    </div>
+                `;
+            } else {
+                html += `
+                    <div class="jdc-top3-row empty-slot">
+                        <div class="top3-left">
+                            <span class="top3-rank">${medals[i]}</span>
+                            <span class="top3-name">${d.top3Empty}</span>
+                        </div>
+                        <div class="top3-right">
+                            <span class="top3-score">—</span>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+        listEl.innerHTML = html;
+    } catch (e) {
+        console.error("Chyba načítania TOP 3:", e);
+        listEl.innerHTML = '';
+    }
+}
+
+// --- ZDIEĽACIA KARTA OCHE 57 (CANVAS PNG) ---
+function drawRoundedRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+}
+
+async function generateOche57ShareBlob() {
+    if (!lastJdcResult) return null;
+    const { stats, rank, pct } = lastJdcResult;
+    const playerName = currentUserProfile
+        ? `${currentUserProfile.first_name || ''} ${currentUserProfile.last_name || ''}`.trim()
+        : '';
+
+    const W = 1080, H = 1350;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    // Pozadie (tmavomodrý prechod)
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#1e2d3a');
+    grad.addColorStop(0.55, '#2a3f50');
+    grad.addColorStop(1, '#182430');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Zlatý rámik
+    ctx.strokeStyle = 'rgba(223, 177, 91, 0.55)';
+    ctx.lineWidth = 6;
+    drawRoundedRect(ctx, 42, 42, W - 84, H - 84, 34);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+
+    // Hlavička
+    ctx.fillStyle = '#d5b39a';
+    ctx.font = '700 40px Oswald, sans-serif';
+    ctx.fillText('OCHE COACH', W / 2, 130);
+
+    ctx.fillStyle = '#dfb15b';
+    ctx.font = '900 58px Oswald, sans-serif';
+    ctx.fillText('OCHE 57 SKILL TEST', W / 2, 200);
+
+    if (playerName) {
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 44px Oswald, sans-serif';
+        ctx.fillText(playerName.toUpperCase(), W / 2, 280);
+    }
+
+    const now = new Date();
+    const dateStr = `${now.getDate()}.${now.getMonth() + 1}.${now.getFullYear()}`;
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.font = '400 28px Roboto, sans-serif';
+    ctx.fillText(dateStr, W / 2, playerName ? 326 : 270);
+
+    // Veľké skóre
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 240px Oswald, sans-serif';
+    ctx.fillText(String(stats.total), W / 2, 595);
+
+    // Odznak (Badge)
+    const badgeText = rank.name;
+    ctx.font = '900 54px Oswald, sans-serif';
+    const textW = ctx.measureText(badgeText).width;
+    const pillW = Math.max(300, textW + 110);
+    const pillH = 92;
+    const pillX = (W - pillW) / 2;
+    const pillY = 640;
+
+    if (rank.glow) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(223, 177, 91, 0.85)';
+        ctx.shadowBlur = 35;
+        ctx.fillStyle = rank.bg;
+        drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 46);
+        ctx.fill();
+        ctx.restore();
+    } else {
+        ctx.fillStyle = rank.bg;
+        drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 46);
+        ctx.fill();
+    }
+
+    ctx.strokeStyle = rank.color;
+    ctx.lineWidth = 5;
+    drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 46);
+    ctx.stroke();
+
+    ctx.fillStyle = rank.color;
+    ctx.fillText(badgeText, W / 2, pillY + 65);
+
+    // 4 štatistické karty (2x2)
+    const cards = [
+        { lbl: '10 – 15', val: String(stats.sec1), sub: '' },
+        { lbl: 'DOUBLES', val: String(stats.sec2), sub: `${stats.doublesHits}/21 (${pct}%)` },
+        { lbl: '15 – 20', val: String(stats.sec3), sub: '' },
+        { lbl: 'SHANGHAI', val: String(stats.shanghaiCount), sub: '' }
+    ];
+    const cardW = 420, cardH = 160, gap = 36;
+    const startX = (W - (cardW * 2 + gap)) / 2;
+    const startY = 800;
+
+    cards.forEach((c, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const cx = startX + col * (cardW + gap);
+        const cy = startY + row * (cardH + gap);
+
+        ctx.fillStyle = '#1e2d3a';
+        drawRoundedRect(ctx, cx, cy, cardW, cardH, 22);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(255,255,255,0.6)';
+        ctx.font = '700 28px Oswald, sans-serif';
+        ctx.fillText(c.lbl, cx + cardW / 2, cy + 44);
+
+        ctx.fillStyle = '#d5b39a';
+        ctx.font = '700 66px Oswald, sans-serif';
+        ctx.fillText(c.val, cx + cardW / 2, cy + (c.sub ? 112 : 122));
+
+        if (c.sub) {
+            ctx.fillStyle = 'rgba(255,255,255,0.65)';
+            ctx.font = '400 26px Roboto, sans-serif';
+            ctx.fillText(c.sub, cx + cardW / 2, cy + 145);
+        }
+    });
+
+    // Pätička
+    ctx.fillStyle = '#dfb15b';
+    ctx.font = '700 36px Oswald, sans-serif';
+    ctx.fillText('ochecoach.eu', W / 2, 1255);
+
+    return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+}
+
+async function shareOche57Result() {
+    if (!lastJdcResult) return;
+    const d = dict[currentLang];
+    const btn = document.getElementById('btnJdcShare');
+    if (btn) { btn.disabled = true; btn.innerText = d.shareGenerating; }
+
+    try {
+        const blob = await generateOche57ShareBlob();
+        if (!blob) throw new Error('Canvas error');
+        const file = new File([blob], `oche57-${lastJdcResult.stats.total}.png`, { type: 'image/png' });
+        const shareText = `OCHE 57 SKILL TEST: ${lastJdcResult.stats.total} pts (${lastJdcResult.rank.name}) • ochecoach.eu`;
+
+        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: 'OCHE 57 SKILL TEST', text: shareText });
+        } else {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `oche57-${lastJdcResult.stats.total}.png`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+            showDevToast(d.shareDownloaded);
+        }
+    } catch (e) {
+        if (e && e.name !== 'AbortError') {
+            console.error('Chyba zdieľania:', e);
+        }
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerText = d.btnShareResult; }
+    }
+}
+
 async function finishOche57() {
     releaseWakeLock();
     clearActiveState();
@@ -1541,6 +1825,8 @@ async function finishOche57() {
     const { current, next } = getOche57Rank(stats.total);
     const pct = Math.round((stats.doublesHits / 21) * 100);
     const d = dict[currentLang];
+
+    lastJdcResult = { stats, rank: current, pct };
 
     document.getElementById('jdcView').classList.add('hidden');
     document.getElementById('jdcResultView').classList.remove('hidden');
@@ -1593,6 +1879,8 @@ async function finishOche57() {
     } else {
         statusEl.innerText = "";
     }
+
+    loadOche57Top3('all');
 }
 
 // ==========================================
@@ -1605,10 +1893,13 @@ function setupEventListeners() {
     const btnApplyUpdate = document.getElementById('btnApplyUpdate');
     if (btnApplyUpdate) {
         btnApplyUpdate.addEventListener('click', () => {
+            swUpdateTriggered = true;
             if (swWaitingWorker) {
                 swWaitingWorker.postMessage({ type: 'SKIP_WAITING' });
+                setTimeout(() => window.location.reload(), 1200);
+            } else {
+                window.location.reload();
             }
-            window.location.reload();
         });
     }
 
@@ -1623,6 +1914,36 @@ function setupEventListeners() {
     };
     if (document.getElementById('closeWhatsNewBtn')) document.getElementById('closeWhatsNewBtn').addEventListener('click', closeWhatsNew);
     if (document.getElementById('btnWhatsNewOk')) document.getElementById('btnWhatsNewOk').addEventListener('click', closeWhatsNew);
+
+    // OCHE 57 odomknutie cez Akadémiu / Premium
+    const o57UnlockModal = document.getElementById('oche57UnlockModal');
+    if (document.getElementById('closeOche57UnlockBtn')) {
+        document.getElementById('closeOche57UnlockBtn').addEventListener('click', () => {
+            if (o57UnlockModal) o57UnlockModal.classList.add('hidden');
+        });
+    }
+    if (document.getElementById('btnO57GoAcademy')) {
+        document.getElementById('btnO57GoAcademy').addEventListener('click', () => {
+            if (o57UnlockModal) o57UnlockModal.classList.add('hidden');
+            document.getElementById('academyLobbyBtn').click();
+        });
+    }
+    if (document.getElementById('btnO57GoPremium')) {
+        document.getElementById('btnO57GoPremium').addEventListener('click', () => {
+            if (o57UnlockModal) o57UnlockModal.classList.add('hidden');
+            openSalesModal();
+        });
+    }
+
+    // TOP 3 prepínač & Zdieľanie výsledku OCHE 57
+    document.querySelectorAll('.jdc-top3-pill').forEach(pill => {
+        pill.addEventListener('click', function() {
+            loadOche57Top3(this.getAttribute('data-period'));
+        });
+    });
+    if (document.getElementById('btnJdcShare')) {
+        document.getElementById('btnJdcShare').addEventListener('click', shareOche57Result);
+    }
 
     // Kliknutie na odporúčanie v Lobby
     const recoBanner = document.getElementById('coachRecoBanner');
@@ -1723,13 +2044,20 @@ function setupEventListeners() {
             document.getElementById('profileModal').classList.remove('hidden');
             loadProfileStatsData();
             
-            const { data } = await supabase.from('training_logs').select('duration, created_at').eq('player_id', currentUserProfile.id);
-            if (data) {
+            const [trRes, acRes] = await Promise.all([
+                supabase.from('training_logs').select('duration, created_at').eq('player_id', currentUserProfile.id),
+                supabase.from('academy_logs').select('duration_minutes, created_at').eq('player_id', currentUserProfile.id)
+            ]);
+            const allTimeRows = []
+                .concat((trRes && trRes.data) ? trRes.data.map(r => ({ mins: r.duration || 0, created_at: r.created_at })) : [])
+                .concat((acRes && acRes.data) ? acRes.data.map(r => ({ mins: r.duration_minutes || 0, created_at: r.created_at })) : []);
+
+            if (allTimeRows.length > 0) {
                 let w=0, m=0, t=0;
                 const now = new Date();
                 const oneWeekAgo = now.getTime() - (7*24*60*60*1000);
-                data.forEach(row => {
-                    let dur = row.duration || 0;
+                allTimeRows.forEach(row => {
+                    let dur = Number(row.mins) || 0;
                     let d = new Date(row.created_at);
                     t += dur;
                     if (d.getTime() >= oneWeekAgo) w += dur;
@@ -1948,9 +2276,13 @@ function setupEventListeners() {
         checkRequirements(); 
     });
 
-    // OCHE 57 z Lobby
+    // OCHE 57 z Lobby (Premium rovno, Free -> návod odomknutia cez Akadémiu)
     document.getElementById('oche57LobbyBtn').addEventListener('click', function() {
-        if (this.classList.contains('disabled')) { openSalesModal(); return; }
+        if (this.classList.contains('disabled')) {
+            if (o57UnlockModal) o57UnlockModal.classList.remove('hidden');
+            else openSalesModal();
+            return;
+        }
         isAcademyMode = false;
         startOche57('standalone');
     });
@@ -2582,7 +2914,9 @@ function initServiceWorkerUpdates() {
     }).catch(err => console.error('SW registrácia chyba:', err));
 
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (hadController) {
+        if (swUpdateTriggered) {
+            window.location.reload();
+        } else if (hadController) {
             showUpdateBanner();
         }
     });
