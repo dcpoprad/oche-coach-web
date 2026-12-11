@@ -4,12 +4,23 @@ body, html { margin: 0; padding: 0; height: 100%; background-color: var(--bg-mai
 .top-btn { position: absolute; top: 15px; background: none; border: 1px solid var(--text-dim); border-radius: 4px; color: var(--text-dim); font-family: 'Oswald', sans-serif; font-size: 0.8rem; padding: 4px 8px; cursor: pointer; z-index: 20; transition: all 0.2s; }
 .top-btn:active { color: var(--copper); border-color: var(--copper); }
 .lang-toggle { left: 15px; } .info-toggle { right: 15px; }
+
+/* 1-SEKUNDOVÝ BOOT SPLASH PRE PRIHLÁSENÝCH */
+.splash-overlay { position: fixed; inset: 0; z-index: 9998; background: radial-gradient(circle at center, #2f4659 0%, #1e2d3a 100%); display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 24px; box-sizing: border-box; opacity: 1; transition: opacity 0.35s ease; }
+.splash-overlay.fade-out { opacity: 0; pointer-events: none; }
+.splash-logo { max-height: 24vh; width: auto; border-radius: 35px; box-shadow: 0 12px 35px rgba(0,0,0,0.55), 0 0 28px rgba(223, 177, 91, 0.25); animation: splashPop 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.splash-title { font-family: 'Oswald', sans-serif; font-size: 2rem; font-weight: 900; color: var(--copper); letter-spacing: 3px; margin-top: 18px; text-transform: uppercase; }
+.splash-sub { font-family: 'Roboto', sans-serif; font-size: 0.95rem; color: var(--gold); letter-spacing: 1px; margin-top: 6px; min-height: 1.2em; text-transform: uppercase; font-weight: 500; }
+@keyframes splashPop { from { opacity: 0; transform: scale(0.88); } to { opacity: 1; transform: scale(1); } }
+
 .lobby-header { width: 100%; display: flex; justify-content: center; }
+.lobby-mini-brand { display: none; position: absolute; top: 18px; left: 50%; transform: translateX(-50%); font-family: 'Oswald', sans-serif; font-size: 0.95rem; font-weight: 700; letter-spacing: 2px; color: var(--copper); pointer-events: none; white-space: nowrap; z-index: 10; }
 .app-logo { max-height: 18vh; width: auto; border-radius: 35px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); margin-bottom: 5px; }
 .onboarding-logo { max-height: 28vh; margin-top: 40px; }
 #lobbyView { overflow-y: auto; }
 @media (max-height: 840px) {
   .dynamic-logo-header { display: none; }
+  .lobby-mini-brand { display: block; }
   #lobbyView { padding-top: 52px; padding-bottom: 14px; justify-content: space-between; }
   #lobbyView .selection-group { margin: 2px 0; }
   #lobbyView .selection-group h3 { font-size: 0.88rem; margin: 0 0 4px 0; }
@@ -20,17 +31,23 @@ body, html { margin: 0; padding: 0; height: 100%; background-color: var(--bg-mai
 .selection-group { width: 100%; max-width: 400px; margin: 4px 0; }
 .selection-group h3 { font-family: 'Oswald', sans-serif; color: var(--text-dim); font-size: 0.95rem; letter-spacing: 1.5px; margin: 0 0 6px 0; text-transform: uppercase; }
 .tile-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.tile { background-color: var(--bg-dark); border: 1px solid rgba(255,255,255,0.05); padding: 14px 6px; border-radius: 8px; font-weight: 700; font-size: 1.05rem; color: var(--text-main); cursor: pointer; transition: all 0.1s ease; text-transform: uppercase; flex: 1 1 calc(33% - 8px); min-width: 70px; display: flex; flex-direction: column; justify-content: center; align-items: center; line-height: 1.2; }
+.tile { background-color: var(--bg-dark); border: 1px solid rgba(255,255,255,0.05); padding: 14px 6px; border-radius: 8px; font-weight: 700; font-size: 1.05rem; color: var(--text-main); cursor: pointer; transition: all 0.1s ease; text-transform: uppercase; flex: 1 1 calc(33% - 8px); min-width: 70px; display: flex; flex-direction: column; justify-content: center; align-items: center; line-height: 1.2; box-sizing: border-box; }
 .tile.active { background-color: var(--copper); color: var(--bg-dark); border-color: var(--copper); }
 .ultimate-mode { color: var(--gold); border-color: rgba(223, 177, 91, 0.3); }
 .ultimate-mode.active { background-color: var(--gold); color: var(--bg-dark); border-color: var(--gold); box-shadow: 0 0 15px rgba(223, 177, 91, 0.6); }
 
-/* Sekcia SPECIAL (hore Warm-Up + Akadémia, dole široký OCHE 57) */
-.special-tile { flex: 1 1 calc(50% - 6px); box-sizing: border-box; font-size: 0.95rem; padding: 14px 6px; }
+/* Sekcia SPECIAL (pevný 6-stĺpcový Grid: hore Warm-Up + Akadémia, dole OCHE 57 + 🏆 TOP 3) */
+.special-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; width: 100%; }
+.special-grid .special-tile { flex: none; min-width: 0; width: 100%; box-sizing: border-box; font-size: 0.95rem; padding: 14px 6px; }
+.sp-half { grid-column: span 3; }
+.sp-wide { grid-column: span 4; }
+.sp-third { grid-column: span 2; white-space: nowrap; }
 .tourney-tile { color: var(--copper); border-color: rgba(213, 179, 154, 0.3); }
 .tourney-tile.active { background-color: var(--copper); color: var(--bg-dark); }
-.oche57-tile { flex: 1 1 100%; color: var(--gold); border-color: rgba(223, 177, 91, 0.35); }
+.oche57-tile { color: var(--gold); border-color: rgba(223, 177, 91, 0.35); }
 .oche57-tile:active { background-color: var(--gold); color: var(--bg-dark); }
+.top3-tile { color: var(--gold); border-color: rgba(223, 177, 91, 0.45); background-color: rgba(223, 177, 91, 0.08); }
+.top3-tile:active { background-color: var(--gold); color: var(--bg-dark); }
 .academy-tile { color: #38bdf8; border-color: rgba(56, 189, 248, 0.45); }
 .academy-tile:active { background-color: #38bdf8; color: var(--bg-dark); }
 
@@ -58,8 +75,8 @@ body, html { margin: 0; padding: 0; height: 100%; background-color: var(--bg-mai
 .hint-header { margin-top: 20px; }
 .hint-header h1 { font-family: 'Oswald', sans-serif; font-size: 2.2rem; color: var(--copper); margin: 0; text-transform: uppercase; }
 .hint-header h2 { font-family: 'Oswald', sans-serif; font-size: clamp(1.8rem, 8vw, 3rem); font-weight: 900; color: #fff; margin: 10px 0; text-transform: uppercase; line-height: 1.1; text-shadow: 0 4px 10px rgba(0,0,0,0.5); }
-.hint-content { width: 95%; margin: 0 auto; flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; min-height: 0; }
-.hint-content p { color: var(--text-main); font-size: clamp(1.2rem, 5.5vw, 1.8rem); line-height: 1.35; font-weight: 400; margin: 0; text-align: center; }
+.hint-content { width: 95%; margin: 0 auto; flex: 1; display: flex; align-items: center; justify-content: center; overflow-y: auto; min-height: 0; padding: 6px 0; }
+.hint-content p { color: var(--text-main); font-size: clamp(1.25rem, 5.5vw, 2.1rem); line-height: 1.35; font-weight: 400; margin: 0; text-align: center; }
 .btn-primary { background-color: var(--copper); color: var(--bg-dark); font-family: 'Oswald', sans-serif; font-weight: 700; font-size: 1.5rem; border: none; border-radius: 12px; padding: 14px 24px; width: 90%; max-width: 400px; cursor: pointer; text-transform: uppercase; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.1s ease; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .btn-primary:active { transform: scale(0.97); }
 .btn-primary:disabled { background-color: var(--bg-dark); color: rgba(255,255,255,0.1); box-shadow: none; cursor: not-allowed; border: 1px solid rgba(255,255,255,0.02); }
@@ -80,9 +97,9 @@ body, html { margin: 0; padding: 0; height: 100%; background-color: var(--bg-mai
 .timer-header { margin-top: 10px; display: grid; grid-template-columns: 1fr; justify-items: center; width: 100%; }
 .timer-header h1 { font-family: 'Oswald', sans-serif; font-weight: 700; font-size: 1.2rem; margin: 0 0 5px 0; letter-spacing: 1.5px; text-transform: uppercase; color: var(--copper); opacity: 0.8; grid-column: 1; grid-row: 1; }
 .timer-header h2 { font-family: 'Oswald', sans-serif; color: var(--text-main); font-size: 3.5rem; font-weight: 900; margin: 0 0 15px 0; letter-spacing: 1px; text-transform: uppercase; line-height: 1.1; text-shadow: 0 4px 10px rgba(0,0,0,0.5); grid-column: 1; grid-row: 2; }
-#blockShortInstructions { color: #ffffff; font-weight: 500; font-size: clamp(1.2rem, 5vmin, 2.2rem); width: 98%; margin: 0; line-height: 1.3; min-height: 80px; display: flex; align-items: center; justify-content: center; text-align: center; grid-column: 1; grid-row: 3; align-self: center; }
+#blockShortInstructions { color: #ffffff; font-weight: 500; font-size: clamp(1.25rem, 5vmin, 2.5rem); width: 98%; margin: 0; line-height: 1.3; min-height: 80px; display: flex; align-items: center; justify-content: center; text-align: center; grid-column: 1; grid-row: 3; align-self: center; }
 #coachTipBox { grid-column: 1; grid-row: 3; align-self: center; margin: 0; width: 90%; max-width: 400px; box-sizing: border-box; transition: opacity 0.3s ease; z-index: 5; }
-.timer-main { width: 100%; max-width: 420px; flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 0; }
+.timer-main { width: 100%; max-width: 460px; flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 0; }
 .timer-wrapper { position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; margin: 12vh auto 10px auto; }
 .active-target { font-family: 'Oswald', sans-serif; font-size: clamp(2rem, 12vw, 80px); font-weight: 900; color: var(--gold); z-index: 2; letter-spacing: 1px; text-transform: uppercase; text-shadow: 0 4px 20px rgba(0,0,0,0.6); white-space: normal; width: 90vw; text-align: center; word-wrap: break-word; line-height: 1.1; transition: opacity 0.3s ease; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 2vh; }
 @media (min-width: 600px) { .active-target { font-size: 80px; margin-bottom: 15px; } }
@@ -97,34 +114,40 @@ body, html { margin: 0; padding: 0; height: 100%; background-color: var(--bg-mai
 @keyframes pulse-pause { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 @keyframes pulse-red { 0%, 100% { color: var(--color-red); transform: scale(1); } 50% { color: #ffffff; transform: scale(1.04); } }
 
-/* KOMPAKTNÝ REŽIM PRI AKTÍVNOM MERANÍ ZÁSAHOV */
-#timerView.tracking-active .timer-header { margin-top: 4px; }
+/* KOMPAKTNÝ, ALE ČITATEĽNÝ REŽIM PRI AKTÍVNOM MERANÍ ZÁSAHOV (BEZ OKULIAROV) */
+#timerView.tracking-active .timer-header { margin-top: 2px; }
 #timerView.tracking-active .timer-header h1 { font-size: 0.95rem; margin-bottom: 2px; }
-#timerView.tracking-active .timer-header h2 { font-size: clamp(1.5rem, 6.2vw, 2.2rem); margin-bottom: 4px; }
-#timerView.tracking-active #blockShortInstructions { font-size: clamp(0.85rem, 3.4vmin, 1.05rem); min-height: 0; line-height: 1.25; }
-#timerView.tracking-active .timer-wrapper { margin: 4px auto 8px auto; }
-#timerView.tracking-active .active-target { position: static; transform: none; width: auto; font-size: clamp(1.7rem, 8.5vw, 2.8rem); margin-bottom: 4px; line-height: 1.05; }
-#timerView.tracking-active .timer { font-size: clamp(2.5rem, 11vw, 3.6rem); }
+#timerView.tracking-active .timer-header h2 { font-size: clamp(1.6rem, 6.2vw, 2.4rem); margin-bottom: 4px; }
+#timerView.tracking-active #blockShortInstructions { font-size: clamp(1rem, 3.8vmin, 1.38rem); min-height: 0; line-height: 1.25; max-height: 4em; overflow-y: auto; }
+#timerView.tracking-active .timer-wrapper { margin: 4px auto 6px auto; }
+#timerView.tracking-active .active-target { position: static; transform: none; width: auto; font-size: clamp(1.7rem, 8vw, 3rem); margin-bottom: 2px; line-height: 1.05; }
+#timerView.tracking-active .timer { font-size: clamp(2.4rem, 10.5vw, 3.8rem); }
 #timerView.tracking-active #mainBtn { padding: 10px 20px; font-size: 1.2rem; }
 
-/* OVLÁDANIE ZÁPISU ZÁSAHOV */
-.drill-tracker-box { width: 100%; max-width: 400px; background: var(--bg-dark); border: 1px solid rgba(213, 179, 154, 0.28); border-radius: 12px; padding: 10px 12px; box-sizing: border-box; margin-top: 4px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); }
-.drill-live-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
-.drill-live-info { display: flex; flex-direction: column; align-items: flex-start; text-align: left; min-width: 0; }
-.drill-live-stat { font-family: 'Oswald', sans-serif; font-size: 1.05rem; color: #fff; letter-spacing: 0.5px; }
-.drill-live-pb { font-size: 0.76rem; color: var(--gold); min-height: 1em; }
-.drill-undo-btn { background: transparent; border: 1px solid rgba(255,255,255,0.2); color: var(--text-dim); border-radius: 6px; padding: 6px 10px; font-family: 'Oswald', sans-serif; font-size: 0.8rem; letter-spacing: 0.8px; cursor: pointer; flex-shrink: 0; }
+/* OVLÁDANIE ZÁPISU ZÁSAHOV (VEĽKÉ ČÍSLA + JASNÁ ODOZVA) */
+.drill-tracker-box { width: 100%; max-width: 440px; background: var(--bg-dark); border: 1px solid rgba(213, 179, 154, 0.32); border-radius: 12px; padding: 10px 12px; box-sizing: border-box; margin-top: 4px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); }
+.drill-live-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
+.drill-live-info { display: flex; flex-direction: column; align-items: flex-start; text-align: left; min-width: 0; flex: 1; }
+.drill-live-top-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.drill-live-main { font-family: 'Oswald', sans-serif; font-size: clamp(1.9rem, 7vw, 2.5rem); font-weight: 900; color: #fff; line-height: 1; letter-spacing: 0.5px; transition: transform 0.14s ease, color 0.14s ease; }
+.drill-live-main.pop { transform: scale(1.12); color: var(--gold); }
+.drill-live-sub { font-family: 'Oswald', sans-serif; font-size: clamp(1.1rem, 4.2vw, 1.4rem); font-weight: 700; color: var(--copper); line-height: 1; }
+.drill-feedback-tag { font-family: 'Oswald', sans-serif; font-size: 1rem; font-weight: 900; padding: 2px 8px; border-radius: 6px; opacity: 0; transform: translateY(3px); transition: opacity 0.16s ease, transform 0.16s ease; pointer-events: none; line-height: 1.1; }
+.drill-feedback-tag.show-hit { opacity: 1; transform: translateY(0); background: rgba(34, 197, 94, 0.25); color: #86efac; border: 1px solid var(--color-green); }
+.drill-feedback-tag.show-miss { opacity: 1; transform: translateY(0); background: rgba(239, 68, 68, 0.25); color: #fca5a5; border: 1px solid var(--color-red); }
+.drill-live-pb { font-size: clamp(0.88rem, 3.3vw, 1.05rem); color: var(--gold); margin-top: 4px; font-weight: 500; min-height: 1.1em; }
+.drill-undo-btn { background: transparent; border: 1px solid rgba(255,255,255,0.25); color: var(--text-dim); border-radius: 8px; padding: 8px 12px; font-family: 'Oswald', sans-serif; font-size: 0.9rem; letter-spacing: 0.8px; cursor: pointer; flex-shrink: 0; }
 .drill-undo-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 .drill-btn-grid { display: grid; gap: 8px; width: 100%; }
 .drill-grid-4 { grid-template-columns: repeat(4, 1fr); }
 .drill-grid-2 { grid-template-columns: repeat(2, 1fr); }
 .drill-grid-1 { grid-template-columns: 1fr; }
-.drill-tap-btn { background: var(--bg-main); border: 1px solid rgba(213, 179, 154, 0.35); border-radius: 10px; padding: 14px 4px; color: #fff; font-family: 'Oswald', sans-serif; font-size: 1.55rem; font-weight: 700; cursor: pointer; transition: transform 0.08s ease, background-color 0.12s ease; -webkit-tap-highlight-color: transparent; }
-.drill-tap-btn:active { transform: scale(0.94); background-color: var(--copper); color: var(--bg-dark); }
-.drill-btn-miss { font-size: 1.1rem; border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
-.drill-btn-miss:active { background-color: var(--color-red); color: #fff; }
-.drill-btn-hit { font-size: 1.1rem; background: rgba(34, 197, 94, 0.15); border-color: var(--color-green); color: #86efac; }
-.drill-btn-hit:active { background-color: var(--color-green); color: var(--bg-dark); }
+.drill-tap-btn { background: var(--bg-main); border: 1px solid rgba(213, 179, 154, 0.4); border-radius: 12px; min-height: 68px; padding: 12px 4px; color: #fff; font-family: 'Oswald', sans-serif; font-size: clamp(1.85rem, 6.5vw, 2.3rem); font-weight: 700; cursor: pointer; transition: transform 0.08s ease, background-color 0.12s ease, box-shadow 0.12s ease; -webkit-tap-highlight-color: transparent; }
+.drill-tap-btn:active { transform: scale(0.95); }
+.drill-btn-miss { font-size: clamp(1.2rem, 4.2vw, 1.5rem); border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+.drill-btn-hit { font-size: clamp(1.2rem, 4.2vw, 1.5rem); background: rgba(34, 197, 94, 0.15); border-color: var(--color-green); color: #86efac; }
+.drill-tap-btn.flash-hit { background-color: var(--color-green) !important; color: var(--bg-dark) !important; border-color: var(--color-green) !important; box-shadow: 0 0 18px rgba(34, 197, 94, 0.75); transform: scale(0.95); }
+.drill-tap-btn.flash-miss { background-color: var(--color-red) !important; color: #fff !important; border-color: var(--color-red) !important; box-shadow: 0 0 18px rgba(239, 68, 68, 0.75); transform: scale(0.95); }
 
 /* KARTA VÝSLEDKU PO BLOKU */
 .block-result-card { width: 100%; max-width: 400px; background: var(--bg-dark); border: 1px solid rgba(223, 177, 91, 0.45); border-radius: 12px; padding: 16px; box-sizing: border-box; box-shadow: 0 6px 20px rgba(0,0,0,0.3); }
@@ -132,8 +155,8 @@ body, html { margin: 0; padding: 0; height: 100%; background-color: var(--bg-mai
 .block-res-label { font-family: 'Oswald', sans-serif; font-size: 0.85rem; color: var(--text-dim); letter-spacing: 1.2px; text-transform: uppercase; }
 .block-res-pb { background: rgba(223, 177, 91, 0.2); color: var(--gold); border: 1px solid var(--gold); border-radius: 999px; padding: 2px 10px; font-family: 'Oswald', sans-serif; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.8px; }
 .block-res-main { font-family: 'Oswald', sans-serif; font-size: 2.8rem; font-weight: 900; color: #fff; line-height: 1.05; }
-.block-res-sub { font-size: 0.85rem; color: var(--text-dim); margin-top: 4px; }
-.block-res-compare { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); font-family: 'Oswald', sans-serif; font-size: 1rem; letter-spacing: 0.5px; color: var(--copper); }
+.block-res-sub { font-size: 0.92rem; color: var(--text-dim); margin-top: 4px; }
+.block-res-compare { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); font-family: 'Oswald', sans-serif; font-size: 1.05rem; letter-spacing: 0.5px; color: var(--copper); }
 .delta-up { color: var(--color-green); }
 .delta-down { color: var(--color-red); }
 .delta-flat { color: var(--text-dim); }
@@ -251,11 +274,11 @@ body, html { margin: 0; padding: 0; height: 100%; background-color: var(--bg-mai
 .jdc-top3-pill { background: var(--bg-main); border: 1px solid rgba(255,255,255,0.12); color: var(--text-dim); border-radius: 999px; padding: 2px 9px; font-family: 'Oswald', sans-serif; font-size: 0.7rem; letter-spacing: 0.6px; text-transform: uppercase; cursor: pointer; }
 .jdc-top3-pill.active { background: var(--gold); color: var(--bg-dark); border-color: var(--gold); font-weight: 700; }
 .jdc-top3-list { display: flex; flex-direction: column; gap: 5px; }
-.jdc-top3-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 7px; background: rgba(255,255,255,0.03); }
+.jdc-top3-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 7px; background: rgba(255,255,255,0.03); }
 .jdc-top3-row.empty-slot { opacity: 0.55; border: 1px dashed rgba(255,255,255,0.12); background: transparent; }
 .top3-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .top3-rank { font-family: 'Oswald', sans-serif; font-size: 0.9rem; font-weight: 700; color: var(--gold); width: 20px; text-align: center; flex-shrink: 0; }
-.top3-name { font-size: 0.85rem; color: #fff; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top3-name { font-size: 0.88rem; color: #fff; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .jdc-top3-row.empty-slot .top3-name { color: var(--text-dim); font-style: italic; font-weight: 400; }
 .top3-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .top3-badge { font-family: 'Oswald', sans-serif; font-size: 0.65rem; padding: 1px 6px; border-radius: 999px; border: 1px solid currentColor; letter-spacing: 0.6px; text-transform: uppercase; }
