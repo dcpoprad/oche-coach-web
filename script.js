@@ -4,6 +4,7 @@ const supabaseKey = 'sb_publishable_2WS13vLq8lvRXXKgYbRjvA_JS86ULQU';
 supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
 
 let currentUserProfile = null; 
+let bootSplashShown = false;
 
 // --- STAV AKADÉMIE A OCHE 57 ---
 let isAcademyMode = false;
@@ -28,6 +29,7 @@ let sessionDrillResults = [];
 let recommendedFocus = null;
 let recommendedReasonKey = null;
 let zeroWaitTimeout = null;
+let drillFeedbackTimeout = null;
 const WHATS_NEW_KEY = 'ocheCoach_seenUpdate_v6_count';
 const WHATS_NEW_MAX_VIEWS = 3;
 let whatsNewShownThisLoad = false;
@@ -129,6 +131,7 @@ const dict = {
         btnInstall: "INSTALL",
         updateReady: "New version available",
         btnUpdate: "REFRESH",
+        splashWelcome: "WELCOME BACK",
         // Academy & OCHE 57
         acadLobby: "ACADEMY", acadTitle: "ACADEMY DC POPRAD", acadSub: "Club training",
         acadNeedAuth: "Log in or create a free account to enter Academy.",
@@ -150,6 +153,8 @@ const dict = {
         confirmExitJdc: "Exit OCHE 57 SKILL TEST? Current progress will be lost.",
         // TOP 3, Share & OCHE 57 Unlock
         top3Title: "TOP 3 OCHE 57",
+        top3ModalTitle: "🏆 TOP 3 PODIUM",
+        btnTop3Play: "PLAY OCHE 57",
         top3All: "ALL-TIME",
         top3Month: "MONTH",
         top3Empty: "Open podium spot…",
@@ -196,7 +201,7 @@ const dict = {
         profBlocksCnt: "blocks"
     },
     SK: { 
-        welcomeTitle: "VITAJ V OCHE COACH", welcomeText: "Štruktúrovaný šípkarský tréning s rýchlym zápisom zásahov na 1 ťuk, osobnými rekordmi a reálnym progresom.", 
+        welcomeTitle: "VITAJ V OCHE COACH", welcomeText: "Štruktúrovaný šípkarský tréning s rýchlym zápisom zásahov na 1 klik, osobnými rekordmi a reálnym progresom.", 
         btnUnderstand: "30-MIN FREE TRIAL", duration: "DURATION", focus: "FOCUS", tournament: "SPECIAL", 
         btnGoToOche: "GO TO OCHE", back: "BACK", exit: "EXIT", btnChange: "CHANGE", btnGameOn: "GAME ON!", 
         btnPause: "|| PAUSE", btnResume: "► RESUME", btnNextBlock: "NEXT BLOCK", btnDone: "DONE", 
@@ -223,6 +228,7 @@ const dict = {
         btnInstall: "INSTALL",
         updateReady: "Nová verzia pripravená",
         btnUpdate: "OBNOVIŤ",
+        splashWelcome: "VITAJ SPÄŤ",
         // Academy & OCHE 57
         acadLobby: "AKADÉMIA", acadTitle: "AKADÉMIA DC POPRAD", acadSub: "Klubový tréning",
         acadNeedAuth: "Pre vstup do Akadémie sa prihlás alebo vytvor bezplatné konto.",
@@ -244,6 +250,8 @@ const dict = {
         confirmExitJdc: "Ukončiť OCHE 57 SKILL TEST? Aktuálny progres sa stratí.",
         // TOP 3, Share & OCHE 57 Unlock
         top3Title: "TOP 3 OCHE 57",
+        top3ModalTitle: "🏆 TOP 3 PÓDIUM",
+        btnTop3Play: "HÁDZAŤ OCHE 57",
         top3All: "CELKOVO",
         top3Month: "MESIAC",
         top3Empty: "Voľné miesto na pódiu…",
@@ -279,7 +287,7 @@ const dict = {
         drillCheckoutsLbl: "zatvorení",
         wnTitle: "ČO JE NOVÉ V OCHE COACH",
         wnSub: "Tréning teraz meria tvoje reálne výsledky bez zdržiavania:",
-        wnP1: "<strong>Zápis na 1 ťuk:</strong> po návšteve ťukneš zásahy (0–3) alebo zatvorenie.",
+        wnP1: "<strong>Zápis na 1 klik:</strong> po návšteve označíš zásahy (0–3) alebo zatvorenie.",
         wnP2: "<strong>Osobné rekordy:</strong> po každom bloku vidíš porovnanie s minulým pokusom.",
         wnP3: "<strong>Inteligentné odporúčanie:</strong> z nahádzaných dát appka poradí, čo trénovať nabudúce.",
         wnBtn: "SUPER, IDEM NA ČIARU",
@@ -318,6 +326,28 @@ document.addEventListener('visibilitychange', async () => {
 });
 
 document.addEventListener('DOMContentLoaded', () => { applyLanguage(); checkOnboarding(); setupEventListeners(); applyFreemiumLocks(); });
+
+function showBootSplash() {
+    if (bootSplashShown) return;
+    const overlay = document.getElementById('splashOverlay');
+    if (!overlay) return;
+    bootSplashShown = true;
+
+    const sub = document.getElementById('splashSub');
+    if (sub) {
+        const fname = currentUserProfile && currentUserProfile.first_name ? currentUserProfile.first_name.trim() : '';
+        sub.innerText = fname ? `${dict[currentLang].splashWelcome}, ${fname}` : '';
+    }
+
+    overlay.classList.remove('hidden', 'fade-out');
+    setTimeout(() => {
+        overlay.classList.add('fade-out');
+        setTimeout(() => {
+            overlay.classList.add('hidden');
+            overlay.classList.remove('fade-out');
+        }, 360);
+    }, 950);
+}
 
 function applyLanguage() {
     const d = dict[currentLang];
@@ -368,6 +398,10 @@ function applyLanguage() {
     if(document.getElementById('t_jdcTop3Title')) document.getElementById('t_jdcTop3Title').innerText = d.top3Title;
     if(document.getElementById('t_top3All')) document.getElementById('t_top3All').innerText = d.top3All;
     if(document.getElementById('t_top3Month')) document.getElementById('t_top3Month').innerText = d.top3Month;
+    if(document.getElementById('t_top3ModalTitle')) document.getElementById('t_top3ModalTitle').innerText = d.top3ModalTitle;
+    if(document.getElementById('t_top3ModalAll')) document.getElementById('t_top3ModalAll').innerText = d.top3All;
+    if(document.getElementById('t_top3ModalMonth')) document.getElementById('t_top3ModalMonth').innerText = d.top3Month;
+    if(document.getElementById('btnTop3PlayOche57')) document.getElementById('btnTop3PlayOche57').innerText = d.btnTop3Play;
     if(document.getElementById('btnJdcShare')) document.getElementById('btnJdcShare').innerText = d.btnShareResult;
     if(document.getElementById('t_o57LockTitle')) document.getElementById('t_o57LockTitle').innerText = d.o57LockTitle;
     if(document.getElementById('t_o57LockSub')) document.getElementById('t_o57LockSub').innerText = d.o57LockSub;
@@ -461,6 +495,7 @@ function checkOnboarding() {
 
     if (!anySpecialOpen) {
         if (skipOnboarding) {
+            if (!bootSplashShown) showBootSplash();
             document.getElementById('onboardingView').classList.add('hidden');
             document.getElementById('lobbyView').classList.remove('hidden');
         } else {
@@ -512,6 +547,7 @@ function maybeShowWhatsNew() {
 
 function playSystemBeep(freq = 800, duration = 0.15) {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
     const playOscillator = (startTime, f, dur) => {
         const osc = audioCtx.createOscillator(), gainNode = audioCtx.createGain();
         osc.type = 'sine'; osc.frequency.setValueAtTime(f, audioCtx.currentTime);
@@ -519,6 +555,24 @@ function playSystemBeep(freq = 800, duration = 0.15) {
         osc.connect(gainNode); gainNode.connect(audioCtx.destination); osc.start(startTime); osc.stop(startTime + dur);
     };
     playOscillator(audioCtx.currentTime, freq, duration);
+}
+
+function playTapClick(isHit) {
+    try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(isHit ? 780 : 320, now);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.05);
+    } catch (e) {}
 }
 
 function showDevToast(message) {
@@ -577,6 +631,10 @@ function setupBlockTracking(game, blockMins) {
     currentBlockResult = null;
     currentBlockHistory = { prevScore: null, bestScore: null, loaded: false };
     currentBlockHistoryPromise = null;
+
+    if (drillFeedbackTimeout) { clearTimeout(drillFeedbackTimeout); drillFeedbackTimeout = null; }
+    const fbTag = document.getElementById('drillFeedbackTag');
+    if (fbTag) { fbTag.innerText = ''; fbTag.className = 'drill-feedback-tag'; }
 
     const timerView = document.getElementById('timerView');
     const trackerBox = document.getElementById('drillTrackerBox');
@@ -639,17 +697,63 @@ function setupBlockTracking(game, blockMins) {
     }
 }
 
-function recordDrillEntry(val) {
+function recordDrillEntry(val, btnEl) {
     if (currentBlockMetricType === 'NONE') return;
     if (currentState !== 'RUNNING' && currentState !== 'PAUSED') return;
     currentBlockEntries.push(val);
+
+    const isHit = val > 0;
+
+    // 1. Vibrácia do prsta (Android)
+    try { if (navigator.vibrate) navigator.vibrate(isHit ? 28 : 18); } catch (e) {}
+
+    // 2. Jemné zvukové kliknutie
+    playTapClick(isHit);
+
+    // 3. Jasná vizuálna odozva (tlačidlo + percento + potvrdenie)
+    if (btnEl) {
+        const cls = isHit ? 'flash-hit' : 'flash-miss';
+        btnEl.classList.remove('flash-hit', 'flash-miss');
+        void btnEl.offsetWidth;
+        btnEl.classList.add(cls);
+        setTimeout(() => btnEl.classList.remove(cls), 260);
+    }
+
     renderDrillTrackerUI();
+
+    const mainEl = document.getElementById('drillLiveMain');
+    if (mainEl) {
+        mainEl.classList.remove('pop');
+        void mainEl.offsetWidth;
+        mainEl.classList.add('pop');
+        setTimeout(() => mainEl.classList.remove('pop'), 180);
+    }
+
+    const fbTag = document.getElementById('drillFeedbackTag');
+    if (fbTag) {
+        let fbText = '';
+        if (currentBlockMetricType === 'HITS') fbText = isHit ? `+${val} ✓` : '0 ✕';
+        else if (currentBlockMetricType === 'CHECKOUT') fbText = isHit ? '✓' : '✕';
+        else fbText = '+1 ✓';
+
+        fbTag.innerText = fbText;
+        fbTag.className = 'drill-feedback-tag';
+        void fbTag.offsetWidth;
+        fbTag.classList.add(isHit ? 'show-hit' : 'show-miss');
+
+        if (drillFeedbackTimeout) clearTimeout(drillFeedbackTimeout);
+        drillFeedbackTimeout = setTimeout(() => {
+            fbTag.className = 'drill-feedback-tag';
+        }, 650);
+    }
 }
 
 function undoDrillEntry() {
     if (currentBlockEntries.length === 0) return;
     if (currentState !== 'RUNNING' && currentState !== 'PAUSED') return;
     currentBlockEntries.pop();
+    try { if (navigator.vibrate) navigator.vibrate(14); } catch (e) {}
+    playTapClick(false);
     renderDrillTrackerUI();
 }
 
@@ -657,17 +761,21 @@ function renderDrillTrackerUI() {
     if (currentBlockMetricType === 'NONE') return;
     const d = dict[currentLang];
     const st = computeCurrentBlockStats();
-    const statEl = document.getElementById('drillLiveStat');
+    const mainEl = document.getElementById('drillLiveMain');
+    const subEl = document.getElementById('drillLiveSub');
     const pbEl = document.getElementById('drillLivePb');
     const undoBtn = document.getElementById('btnDrillUndo');
 
-    if (statEl) {
+    if (mainEl && subEl) {
         if (currentBlockMetricType === 'HITS') {
-            statEl.innerText = `${st.hits}/${st.attempts} (${st.scoreValue.toFixed(1)}%) • ${st.visits} ${d.drillVisits}`;
+            mainEl.innerText = `${st.scoreValue.toFixed(1)}%`;
+            subEl.innerText = `${st.hits} / ${st.attempts}`;
         } else if (currentBlockMetricType === 'CHECKOUT') {
-            statEl.innerText = `${st.hits}/${st.attempts} (${st.scoreValue.toFixed(1)}%)`;
+            mainEl.innerText = `${st.scoreValue.toFixed(1)}%`;
+            subEl.innerText = `${st.hits} / ${st.attempts}`;
         } else {
-            statEl.innerText = `${st.hits}× ${d.drillCompletedLbl}`;
+            mainEl.innerText = `${st.hits}×`;
+            subEl.innerText = d.drillCompletedLbl;
         }
     }
 
@@ -1575,14 +1683,14 @@ function renderJdcUI() {
     document.getElementById('btnJdcUndo').disabled = jdcHistory.length === 0;
 }
 
-// --- TOP 3 PÓDIUM OCHE 57 ---
-async function loadOche57Top3(period = top3Period) {
+// --- TOP 3 PÓDIUM OCHE 57 (VÝSLEDOK AJ LOBBY MODAL) ---
+async function loadOche57Top3(period = top3Period, targetListId = 'jdcTop3List', pillSelector = '#jdcTop3Box .jdc-top3-pill') {
     top3Period = period;
-    const listEl = document.getElementById('jdcTop3List');
+    const listEl = document.getElementById(targetListId);
     if (!listEl) return;
     const d = dict[currentLang];
 
-    document.querySelectorAll('.jdc-top3-pill').forEach(p => {
+    document.querySelectorAll(pillSelector).forEach(p => {
         p.classList.toggle('active', p.getAttribute('data-period') === period);
     });
 
@@ -1661,7 +1769,6 @@ async function generateOche57ShareBlob() {
     canvas.height = H;
     const ctx = canvas.getContext('2d');
 
-    // Pozadie (tmavomodrý prechod)
     const grad = ctx.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, '#1e2d3a');
     grad.addColorStop(0.55, '#2a3f50');
@@ -1669,7 +1776,6 @@ async function generateOche57ShareBlob() {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
-    // Zlatý rámik
     ctx.strokeStyle = 'rgba(223, 177, 91, 0.55)';
     ctx.lineWidth = 6;
     drawRoundedRect(ctx, 42, 42, W - 84, H - 84, 34);
@@ -1677,7 +1783,6 @@ async function generateOche57ShareBlob() {
 
     ctx.textAlign = 'center';
 
-    // Hlavička
     ctx.fillStyle = '#d5b39a';
     ctx.font = '700 40px Oswald, sans-serif';
     ctx.fillText('OCHE COACH', W / 2, 130);
@@ -1698,12 +1803,10 @@ async function generateOche57ShareBlob() {
     ctx.font = '400 28px Roboto, sans-serif';
     ctx.fillText(dateStr, W / 2, playerName ? 326 : 270);
 
-    // Veľké skóre
     ctx.fillStyle = '#ffffff';
     ctx.font = '900 240px Oswald, sans-serif';
     ctx.fillText(String(stats.total), W / 2, 595);
 
-    // Odznak (Badge)
     const badgeText = rank.name;
     ctx.font = '900 54px Oswald, sans-serif';
     const textW = ctx.measureText(badgeText).width;
@@ -1734,7 +1837,6 @@ async function generateOche57ShareBlob() {
     ctx.fillStyle = rank.color;
     ctx.fillText(badgeText, W / 2, pillY + 65);
 
-    // 4 štatistické karty (2x2)
     const cards = [
         { lbl: '10 – 15', val: String(stats.sec1), sub: '' },
         { lbl: 'DOUBLES', val: String(stats.sec2), sub: `${stats.doublesHits}/21 (${pct}%)` },
@@ -1773,7 +1875,6 @@ async function generateOche57ShareBlob() {
         }
     });
 
-    // Pätička
     ctx.fillStyle = '#dfb15b';
     ctx.font = '700 36px Oswald, sans-serif';
     ctx.fillText('ochecoach.eu', W / 2, 1255);
@@ -1880,7 +1981,7 @@ async function finishOche57() {
         statusEl.innerText = "";
     }
 
-    loadOche57Top3('all');
+    loadOche57Top3('all', 'jdcTop3List', '#jdcTop3Box .jdc-top3-pill');
 }
 
 // ==========================================
@@ -1915,6 +2016,31 @@ function setupEventListeners() {
     if (document.getElementById('closeWhatsNewBtn')) document.getElementById('closeWhatsNewBtn').addEventListener('click', closeWhatsNew);
     if (document.getElementById('btnWhatsNewOk')) document.getElementById('btnWhatsNewOk').addEventListener('click', closeWhatsNew);
 
+    // TOP 3 modal z Lobby (otvorený pre všetkých)
+    const top3Modal = document.getElementById('top3Modal');
+    if (document.getElementById('top3LobbyBtn')) {
+        document.getElementById('top3LobbyBtn').addEventListener('click', () => {
+            if (top3Modal) top3Modal.classList.remove('hidden');
+            loadOche57Top3('all', 'top3ModalList', '.top3-modal-pill');
+        });
+    }
+    if (document.getElementById('closeTop3Btn')) {
+        document.getElementById('closeTop3Btn').addEventListener('click', () => {
+            if (top3Modal) top3Modal.classList.add('hidden');
+        });
+    }
+    document.querySelectorAll('.top3-modal-pill').forEach(pill => {
+        pill.addEventListener('click', function() {
+            loadOche57Top3(this.getAttribute('data-period'), 'top3ModalList', '.top3-modal-pill');
+        });
+    });
+    if (document.getElementById('btnTop3PlayOche57')) {
+        document.getElementById('btnTop3PlayOche57').addEventListener('click', () => {
+            if (top3Modal) top3Modal.classList.add('hidden');
+            document.getElementById('oche57LobbyBtn').click();
+        });
+    }
+
     // OCHE 57 odomknutie cez Akadémiu / Premium
     const o57UnlockModal = document.getElementById('oche57UnlockModal');
     if (document.getElementById('closeOche57UnlockBtn')) {
@@ -1935,10 +2061,10 @@ function setupEventListeners() {
         });
     }
 
-    // TOP 3 prepínač & Zdieľanie výsledku OCHE 57
-    document.querySelectorAll('.jdc-top3-pill').forEach(pill => {
+    // TOP 3 prepínač na výsledkovej obrazovke & Zdieľanie výsledku OCHE 57
+    document.querySelectorAll('#jdcTop3Box .jdc-top3-pill').forEach(pill => {
         pill.addEventListener('click', function() {
-            loadOche57Top3(this.getAttribute('data-period'));
+            loadOche57Top3(this.getAttribute('data-period'), 'jdcTop3List', '#jdcTop3Box .jdc-top3-pill');
         });
     });
     if (document.getElementById('btnJdcShare')) {
@@ -1966,7 +2092,7 @@ function setupEventListeners() {
     // Tlačidlá merania zásahov v bloku
     document.querySelectorAll('.drill-tap-btn').forEach(btn => {
         btn.addEventListener('click', function() {
-            recordDrillEntry(parseInt(this.getAttribute('data-val'), 10));
+            recordDrillEntry(parseInt(this.getAttribute('data-val'), 10), this);
         });
     });
     if (document.getElementById('btnDrillUndo')) {
