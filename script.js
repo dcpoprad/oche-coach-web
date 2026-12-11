@@ -18,6 +18,9 @@ let jdcContext = 'standalone'; // 'standalone' (jdc_logs) alebo 'academy' (acade
 let jdcHistory = [];
 let lastJdcResult = null;
 let top3Period = 'all';
+let top3ModalPeriod = 'all';
+let cachedTop3Rows = { all: [], month: [] };
+let cachedProfileBestO57 = null;
 
 // --- STAV MERANIA BLOKOV A ODPORÚČANÍ ---
 let currentBlockMetricType = 'NONE';
@@ -26,6 +29,8 @@ let currentBlockHistory = { prevScore: null, bestScore: null, loaded: false };
 let currentBlockHistoryPromise = null;
 let currentBlockResult = null;
 let sessionDrillResults = [];
+let sessionStartIso = null;
+let cachedSummaryCareer = null;
 let recommendedFocus = null;
 let recommendedReasonKey = null;
 let zeroWaitTimeout = null;
@@ -155,12 +160,18 @@ const dict = {
         top3Title: "TOP 3 OCHE 57",
         top3ModalTitle: "🏆 TOP 3 PODIUM",
         btnTop3Play: "PLAY OCHE 57",
+        btnSharePodium: "SHARE PODIUM",
+        btnShareRecord: "SHARE PERSONAL BEST",
+        podiumAllCard: "ALL-TIME LEADERBOARD",
+        podiumMonthCard: "THIS MONTH LEADERBOARD",
+        pbCardSubtitle: "PERSONAL BEST",
+        cardDateLbl: "DATE",
         top3All: "ALL-TIME",
         top3Month: "MONTH",
         top3Empty: "Open podium spot…",
         btnShareResult: "SHARE RESULT",
         shareGenerating: "PREPARING CARD...",
-        shareDownloaded: "RESULT CARD SAVED",
+        shareDownloaded: "CARD SAVED TO DEVICE",
         o57LockTitle: "OCHE 57 SKILL TEST",
         o57LockSub: "Direct Lobby access is for Premium players. With a FREE account you can still unlock it for free:",
         o57LockFreeTag: "FREE VIA ACADEMY",
@@ -188,6 +199,10 @@ const dict = {
         drillCompletedLbl: "completed",
         drillHitsLbl: "hits",
         drillCheckoutsLbl: "checkouts",
+        sumOverallLbl: "SESSION SCORE",
+        sumAvgLbl: "Avg",
+        sumBlockSing: "block",
+        sumBlockPlur: "blocks",
         wnTitle: "WHAT'S NEW IN OCHE COACH",
         wnSub: "Your training now tracks real results without slowing you down:",
         wnP1: "<strong>1-tap tracking:</strong> tap hits (0–3) or checkouts right after your visit.",
@@ -252,6 +267,12 @@ const dict = {
         top3Title: "TOP 3 OCHE 57",
         top3ModalTitle: "🏆 TOP 3 PÓDIUM",
         btnTop3Play: "HÁDZAŤ OCHE 57",
+        btnSharePodium: "ZDIEĽAŤ PÓDIUM",
+        btnShareRecord: "ZDIEĽAŤ REKORD",
+        podiumAllCard: "CELKOVÉ PORADIE",
+        podiumMonthCard: "PORADIE – TENTO MESIAC",
+        pbCardSubtitle: "OSOBNÝ REKORD",
+        cardDateLbl: "DÁTUM",
         top3All: "CELKOVO",
         top3Month: "MESIAC",
         top3Empty: "Voľné miesto na pódiu…",
@@ -285,6 +306,10 @@ const dict = {
         drillCompletedLbl: "splnení",
         drillHitsLbl: "zásahov",
         drillCheckoutsLbl: "zatvorení",
+        sumOverallLbl: "VÝSLEDOK TRÉNINGU",
+        sumAvgLbl: "Priemer",
+        sumBlockSing: "blok",
+        sumBlockPlur: "blokov",
         wnTitle: "ČO JE NOVÉ V OCHE COACH",
         wnSub: "Tréning teraz meria tvoje reálne výsledky bez zdržiavania:",
         wnP1: "<strong>Zápis na 1 klik:</strong> po návšteve označíš zásahy (0–3) alebo zatvorenie.",
@@ -402,6 +427,8 @@ function applyLanguage() {
     if(document.getElementById('t_top3ModalAll')) document.getElementById('t_top3ModalAll').innerText = d.top3All;
     if(document.getElementById('t_top3ModalMonth')) document.getElementById('t_top3ModalMonth').innerText = d.top3Month;
     if(document.getElementById('btnTop3PlayOche57')) document.getElementById('btnTop3PlayOche57').innerText = d.btnTop3Play;
+    if(document.getElementById('btnTop3Share')) document.getElementById('btnTop3Share').innerText = d.btnSharePodium;
+    if(document.getElementById('btnProfShareO57')) document.getElementById('btnProfShareO57').innerText = d.btnShareRecord;
     if(document.getElementById('btnJdcShare')) document.getElementById('btnJdcShare').innerText = d.btnShareResult;
     if(document.getElementById('t_o57LockTitle')) document.getElementById('t_o57LockTitle').innerText = d.o57LockTitle;
     if(document.getElementById('t_o57LockSub')) document.getElementById('t_o57LockSub').innerText = d.o57LockSub;
@@ -468,7 +495,7 @@ function applyLanguage() {
     updateMainBtnText();
     if (currentBlockMetricType !== 'NONE') renderDrillTrackerUI();
     if (sessionDrillResults.length > 0 && !document.getElementById('summaryView').classList.contains('hidden')) {
-        renderSummaryDrills();
+        renderSummaryDrills(cachedSummaryCareer);
     }
 }
 
@@ -767,10 +794,7 @@ function renderDrillTrackerUI() {
     const undoBtn = document.getElementById('btnDrillUndo');
 
     if (mainEl && subEl) {
-        if (currentBlockMetricType === 'HITS') {
-            mainEl.innerText = `${st.scoreValue.toFixed(1)}%`;
-            subEl.innerText = `${st.hits} / ${st.attempts}`;
-        } else if (currentBlockMetricType === 'CHECKOUT') {
+        if (currentBlockMetricType === 'HITS' || currentBlockMetricType === 'CHECKOUT') {
             mainEl.innerText = `${st.scoreValue.toFixed(1)}%`;
             subEl.innerText = `${st.hits} / ${st.attempts}`;
         } else {
@@ -886,7 +910,68 @@ function renderBlockResultCard(res) {
     }
 }
 
-function renderSummaryDrills() {
+async function loadCareerSummaryStats() {
+    if (!currentUserProfile) return null;
+    try {
+        let query = supabase
+            .from('drill_results')
+            .select('category, metric_type, hits, attempts')
+            .eq('player_id', currentUserProfile.id);
+
+        if (sessionStartIso) {
+            query = query.lt('created_at', sessionStartIso);
+        }
+
+        const { data, error } = await query;
+        if (error || !data || data.length === 0) return null;
+
+        const byCat = {};
+        let ovHits = 0, ovAtt = 0, ovCnt = 0;
+
+        data.forEach(row => {
+            if (row.metric_type !== 'HITS' && row.metric_type !== 'CHECKOUT') return;
+            const att = Number(row.attempts) || 0;
+            const h = Number(row.hits) || 0;
+            if (att <= 0) return;
+
+            const cat = row.category || 'Singles';
+            if (!byCat[cat]) byCat[cat] = { hits: 0, attempts: 0, count: 0 };
+            byCat[cat].hits += h;
+            byCat[cat].attempts += att;
+            byCat[cat].count += 1;
+
+            ovHits += h;
+            ovAtt += att;
+            ovCnt += 1;
+        });
+
+        const result = {
+            overall: (ovCnt >= 2 && ovAtt > 0) ? (ovHits / ovAtt) * 100 : null,
+            byCat: {}
+        };
+        Object.keys(byCat).forEach(cat => {
+            const c = byCat[cat];
+            if (c.count >= 2 && c.attempts > 0) {
+                result.byCat[cat] = (c.hits / c.attempts) * 100;
+            }
+        });
+        return result;
+    } catch (e) {
+        console.error("Chyba načítania kariérnych štatistík:", e);
+        return null;
+    }
+}
+
+function formatCareerCompareHtml(todayPct, careerAvg) {
+    if (careerAvg === null || careerAvg === undefined) return '';
+    const d = dict[currentLang];
+    const delta = Number((todayPct - careerAvg).toFixed(1));
+    const cls = delta > 0 ? 'delta-up' : (delta < 0 ? 'delta-down' : 'delta-flat');
+    const sign = delta > 0 ? '+' : '';
+    return `<span class="${cls}">${sign}${delta.toFixed(1)}%</span> <span>(${d.sumAvgLbl} ${careerAvg.toFixed(1)}%)</span>`;
+}
+
+function renderSummaryDrills(careerStats = cachedSummaryCareer) {
     const box = document.getElementById('summaryDrillsBox');
     if (!box) return;
     if (sessionDrillResults.length === 0) {
@@ -896,37 +981,120 @@ function renderSummaryDrills() {
     }
 
     const d = dict[currentLang];
-    box.innerHTML = sessionDrillResults.map(res => {
-        const title = currentLang === 'EN' ? res.en_title : res.sk_title;
-        let sub = "";
-        if (res.metricType === 'HITS') sub = `${res.hits}/${res.attempts} ${d.drillHitsLbl}`;
-        else if (res.metricType === 'CHECKOUT') sub = `${res.hits}/${res.attempts} ${d.drillCheckoutsLbl}`;
-        else sub = `${res.duration} min`;
+    const catOrder = ['Singles', 'Scoring', 'Doubles', 'Checkouts'];
+    const byCat = {};
 
-        let metaHtml = "";
-        if (res.prevScore !== null) {
-            const delta = Number((res.scoreValue - res.prevScore).toFixed(1));
-            const cls = delta > 0 ? 'delta-up' : (delta < 0 ? 'delta-down' : 'delta-flat');
-            metaHtml = `<span class="${cls}">${formatMetricDelta(res.metricType, delta)}</span>`;
-        } else if (res.isLoggedIn) {
-            metaHtml = `<span class="delta-flat">1.</span>`;
+    let ovHits = 0, ovAtt = 0, ovCount = 0, ovPb = 0;
+
+    sessionDrillResults.forEach(res => {
+        const cat = res.category || 'Singles';
+        if (!byCat[cat]) {
+            byCat[cat] = { category: cat, hits: 0, attempts: 0, countVal: 0, blocks: 0, pbCount: 0 };
         }
-        const pbHtml = res.isPb ? `<span class="sd-pb">PB</span>` : '';
+        const bucket = byCat[cat];
+        bucket.blocks += 1;
+        if (res.isPb) {
+            bucket.pbCount += 1;
+            ovPb += 1;
+        }
+        if (res.metricType === 'COUNT') {
+            bucket.countVal += Number(res.hits || 0);
+            ovCount += Number(res.hits || 0);
+        } else {
+            bucket.hits += Number(res.hits || 0);
+            bucket.attempts += Number(res.attempts || 0);
+            ovHits += Number(res.hits || 0);
+            ovAtt += Number(res.attempts || 0);
+        }
+    });
 
-        return `
-            <div class="summary-drill-row">
-                <div>
-                    <div class="sd-name">${title}</div>
-                    <div class="sd-sub">${sub}</div>
-                </div>
-                <div class="sd-right">
-                    <div class="sd-score">${formatMetricScore(res.metricType, res.scoreValue)}${pbHtml}</div>
-                    <div class="sd-meta">${metaHtml}</div>
-                </div>
+    const catKeys = Object.keys(byCat).sort((a, b) => {
+        const ia = catOrder.indexOf(a);
+        const ib = catOrder.indexOf(b);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+
+    const totalBlocks = sessionDrillResults.length;
+    const blocksLbl = totalBlocks === 1 ? d.sumBlockSing : d.sumBlockPlur;
+    const ovPbHtml = ovPb > 0 ? `<span class="sd-pb">★ ${ovPb > 1 ? `${ovPb}× PB` : 'PB'}</span>` : '';
+
+    let ovMainTxt = '';
+    let ovSubParts = [];
+    let ovCareerHtml = '';
+
+    if (ovAtt > 0) {
+        const ovPct = (ovHits / ovAtt) * 100;
+        ovMainTxt = `${ovPct.toFixed(1)}%`;
+        ovSubParts.push(`${ovHits}/${ovAtt}`);
+        if (ovCount > 0) ovSubParts.push(`${ovCount}×`);
+        ovSubParts.push(`${totalBlocks} ${blocksLbl}`);
+
+        if (careerStats) {
+            const refAvg = (catKeys.length === 1 && careerStats.byCat[catKeys[0]] !== undefined)
+                ? careerStats.byCat[catKeys[0]]
+                : careerStats.overall;
+            ovCareerHtml = formatCareerCompareHtml(ovPct, refAvg);
+        }
+    } else {
+        ovMainTxt = `${ovCount}×`;
+        ovSubParts.push(`${d.drillCompletedLbl}`, `${totalBlocks} ${blocksLbl}`);
+    }
+
+    const overallLabel = catKeys.length === 1 ? `${d.sumOverallLbl} • ${catKeys[0].toUpperCase()}` : d.sumOverallLbl;
+
+    let html = `
+        <div class="summary-overall">
+            <div class="so-left">
+                <div class="so-label">${overallLabel}${ovPbHtml}</div>
+                <div class="so-sub">${ovSubParts.join(' • ')}</div>
             </div>
-        `;
-    }).join('');
+            <div class="so-right">
+                <div class="so-score">${ovMainTxt}</div>
+                ${ovCareerHtml ? `<div class="so-career">${ovCareerHtml}</div>` : ''}
+            </div>
+        </div>
+    `;
 
+    if (catKeys.length > 1) {
+        html += `<div class="summary-cat-list">`;
+        catKeys.forEach(cat => {
+            const c = byCat[cat];
+            const cBlocksLbl = c.blocks === 1 ? d.sumBlockSing : d.sumBlockPlur;
+            const cPbHtml = c.pbCount > 0 ? `<span class="sd-pb">PB</span>` : '';
+
+            let scoreTxt = '';
+            let subParts = [];
+            let metaHtml = '';
+
+            if (c.attempts > 0) {
+                const pct = (c.hits / c.attempts) * 100;
+                scoreTxt = c.countVal > 0 ? `${pct.toFixed(1)}% • ${c.countVal}×` : `${pct.toFixed(1)}%`;
+                subParts.push(`${c.hits}/${c.attempts}`, `${c.blocks} ${cBlocksLbl}`);
+                if (careerStats && careerStats.byCat[cat] !== undefined) {
+                    metaHtml = formatCareerCompareHtml(pct, careerStats.byCat[cat]);
+                }
+            } else {
+                scoreTxt = `${c.countVal}×`;
+                subParts.push(d.drillCompletedLbl, `${c.blocks} ${cBlocksLbl}`);
+            }
+
+            html += `
+                <div class="summary-cat-row">
+                    <div>
+                        <div class="sd-name">${cat}${cPbHtml}</div>
+                        <div class="sd-sub">${subParts.join(' • ')}</div>
+                    </div>
+                    <div class="sd-right">
+                        <div class="sd-score">${scoreTxt}</div>
+                        ${metaHtml ? `<div class="sd-meta">${metaHtml}</div>` : ''}
+                    </div>
+                </div>
+            `;
+        });
+        html += `</div>`;
+    }
+
+    box.innerHTML = html;
     box.classList.remove('hidden');
 }
 
@@ -1110,15 +1278,18 @@ async function loadProfileStatsData() {
     const d = dict[currentLang];
     const badgeEl = document.getElementById('profOche57Badge');
     const metaEl = document.getElementById('profOche57Meta');
+    const shareBtn = document.getElementById('btnProfShareO57');
     const listEl = document.getElementById('profDrillsList');
 
+    cachedProfileBestO57 = null;
     if (badgeEl) badgeEl.classList.add('hidden');
+    if (shareBtn) shareBtn.classList.add('hidden');
     if (metaEl) metaEl.innerText = "...";
     if (listEl) listEl.innerHTML = `<div class="prof-drill-empty">...</div>`;
 
     const [jdcRes, acadRes, drillsRes] = await Promise.all([
-        supabase.from('jdc_logs').select('jdc_total, created_at').eq('player_id', currentUserProfile.id),
-        supabase.from('academy_logs').select('jdc_total, created_at').eq('player_id', currentUserProfile.id),
+        supabase.from('jdc_logs').select('jdc_total, jdc_10_15, jdc_doubles, doubles_hits, jdc_15_20, created_at').eq('player_id', currentUserProfile.id),
+        supabase.from('academy_logs').select('jdc_total, jdc_10_15, jdc_doubles, doubles_hits, jdc_15_20, created_at').eq('player_id', currentUserProfile.id),
         supabase.from('drill_results').select('category, drill_name, metric_type, score_value, created_at').eq('player_id', currentUserProfile.id).order('created_at', { ascending: false }).limit(200)
     ]);
 
@@ -1130,8 +1301,31 @@ async function loadProfileStatsData() {
 
     if (allO57.length > 0) {
         const lastScore = Number(allO57[0].jdc_total);
-        const bestScore = Math.max(...allO57.map(r => Number(r.jdc_total)));
+        let bestRow = allO57[0];
+        allO57.forEach(r => {
+            if (Number(r.jdc_total) > Number(bestRow.jdc_total)) bestRow = r;
+        });
+        const bestScore = Number(bestRow.jdc_total);
         const { current } = getOche57Rank(bestScore);
+        const dblHits = Number(bestRow.doubles_hits || 0);
+        const dt = bestRow.created_at ? new Date(bestRow.created_at) : new Date();
+        const dtStr = `${dt.getDate()}.${dt.getMonth() + 1}.${dt.getFullYear()}`;
+
+        cachedProfileBestO57 = {
+            stats: {
+                total: bestScore,
+                sec1: Number(bestRow.jdc_10_15 || 0),
+                sec2: Number(bestRow.jdc_doubles || 0),
+                sec3: Number(bestRow.jdc_15_20 || 0),
+                doublesHits: dblHits,
+                shanghaiCount: null
+            },
+            rank: current,
+            pct: Math.round((dblHits / 21) * 100),
+            dateStr: dtStr,
+            isPersonalBest: true
+        };
+
         if (badgeEl) {
             badgeEl.innerText = current.name;
             badgeEl.style.color = current.color;
@@ -1142,8 +1336,13 @@ async function loadProfileStatsData() {
         if (metaEl) {
             metaEl.innerText = `${d.profO57Best}: ${bestScore} • ${d.profO57Last}: ${lastScore}`;
         }
+        if (shareBtn) {
+            shareBtn.innerText = d.btnShareRecord;
+            shareBtn.classList.remove('hidden');
+        }
     } else {
         if (badgeEl) badgeEl.classList.add('hidden');
+        if (shareBtn) shareBtn.classList.add('hidden');
         if (metaEl) metaEl.innerText = d.profO57None;
     }
 
@@ -1212,11 +1411,21 @@ function showSummary() {
         monthEl.style.color = "var(--copper)";
     }
     
-    renderSummaryDrills();
+    cachedSummaryCareer = null;
+    renderSummaryDrills(null);
     applyLanguage();
     document.getElementById('summaryView').classList.remove('hidden');
     document.getElementById('langToggle').classList.remove('hidden'); 
     document.getElementById('infoToggle').classList.remove('hidden');
+
+    if (currentUserProfile && sessionDrillResults.length > 0) {
+        loadCareerSummaryStats().then(career => {
+            cachedSummaryCareer = career;
+            if (!document.getElementById('summaryView').classList.contains('hidden')) {
+                renderSummaryDrills(career);
+            }
+        });
+    }
 }
 
 function handleTrainingCompleted() {
@@ -1247,6 +1456,8 @@ function resetToLobby() {
     currentBlockEntries = [];
     currentBlockResult = null;
     sessionDrillResults = [];
+    sessionStartIso = null;
+    cachedSummaryCareer = null;
     clearActiveState();
     document.querySelectorAll('.app-container').forEach(el => el.classList.add('hidden')); 
     document.getElementById('lobbyView').classList.remove('hidden');
@@ -1593,10 +1804,22 @@ function getOche57Rank(score) {
     return { current: OCHE57_RANKS[0], next: OCHE57_RANKS[1] };
 }
 
-function recordJdcDart(hitType) {
+function recordJdcDart(hitType, btnEl) {
     if (jdcHistory.length >= JDC_STEPS.length) return;
     const step = JDC_STEPS[jdcHistory.length];
     jdcHistory.push(hitType);
+
+    const isHit = hitType !== 'MISS';
+    try { if (navigator.vibrate) navigator.vibrate(isHit ? 24 : 16); } catch (e) {}
+    playTapClick(isHit);
+
+    if (btnEl) {
+        const cls = isHit ? 'flash-hit' : 'flash-miss';
+        btnEl.classList.remove('flash-hit', 'flash-miss');
+        void btnEl.offsetWidth;
+        btnEl.classList.add(cls);
+        setTimeout(() => btnEl.classList.remove(cls), 200);
+    }
 
     if (step.section !== 2 && step.dartInRound === 2) {
         const last3 = jdcHistory.slice(-3);
@@ -1685,7 +1908,9 @@ function renderJdcUI() {
 
 // --- TOP 3 PÓDIUM OCHE 57 (VÝSLEDOK AJ LOBBY MODAL) ---
 async function loadOche57Top3(period = top3Period, targetListId = 'jdcTop3List', pillSelector = '#jdcTop3Box .jdc-top3-pill') {
-    top3Period = period;
+    if (targetListId === 'top3ModalList') top3ModalPeriod = period;
+    else top3Period = period;
+
     const listEl = document.getElementById(targetListId);
     if (!listEl) return;
     const d = dict[currentLang];
@@ -1699,6 +1924,7 @@ async function loadOche57Top3(period = top3Period, targetListId = 'jdcTop3List',
     try {
         const { data, error } = await supabase.rpc('get_oche57_top3', { p_period: period });
         const rows = (!error && Array.isArray(data)) ? data : [];
+        cachedTop3Rows[period] = rows;
         const medals = ['1.', '2.', '3.'];
         let html = '';
 
@@ -1741,7 +1967,7 @@ async function loadOche57Top3(period = top3Period, targetListId = 'jdcTop3List',
     }
 }
 
-// --- ZDIEĽACIA KARTA OCHE 57 (CANVAS PNG) ---
+// --- ZDIEĽACIE KARTY (CANVAS PNG: VÝSLEDOK, REKORD, PÓDIUM) ---
 function drawRoundedRect(ctx, x, y, w, h, r) {
     ctx.beginPath();
     ctx.moveTo(x + r, y);
@@ -1756,9 +1982,28 @@ function drawRoundedRect(ctx, x, y, w, h, r) {
     ctx.closePath();
 }
 
-async function generateOche57ShareBlob() {
-    if (!lastJdcResult) return null;
-    const { stats, rank, pct } = lastJdcResult;
+async function sharePngBlob(blob, filename, title, text) {
+    const d = dict[currentLang];
+    const file = new File([blob], filename, { type: 'image/png' });
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title, text });
+    } else {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        showDevToast(d.shareDownloaded);
+    }
+}
+
+async function generateOche57ShareBlob(resultData = lastJdcResult) {
+    if (!resultData) return null;
+    const { stats, rank, pct } = resultData;
+    const d = dict[currentLang];
     const playerName = currentUserProfile
         ? `${currentUserProfile.first_name || ''} ${currentUserProfile.last_name || ''}`.trim()
         : '';
@@ -1789,7 +2034,7 @@ async function generateOche57ShareBlob() {
 
     ctx.fillStyle = '#dfb15b';
     ctx.font = '900 58px Oswald, sans-serif';
-    ctx.fillText('OCHE 57 SKILL TEST', W / 2, 200);
+    ctx.fillText(resultData.isPersonalBest ? `OCHE 57 • ${d.pbCardSubtitle}` : 'OCHE 57 SKILL TEST', W / 2, 200);
 
     if (playerName) {
         ctx.fillStyle = '#ffffff';
@@ -1798,7 +2043,7 @@ async function generateOche57ShareBlob() {
     }
 
     const now = new Date();
-    const dateStr = `${now.getDate()}.${now.getMonth() + 1}.${now.getFullYear()}`;
+    const dateStr = resultData.dateStr || `${now.getDate()}.${now.getMonth() + 1}.${now.getFullYear()}`;
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
     ctx.font = '400 28px Roboto, sans-serif';
     ctx.fillText(dateStr, W / 2, playerName ? 326 : 270);
@@ -1837,11 +2082,14 @@ async function generateOche57ShareBlob() {
     ctx.fillStyle = rank.color;
     ctx.fillText(badgeText, W / 2, pillY + 65);
 
+    const hasShanghai = stats.shanghaiCount !== null && stats.shanghaiCount !== undefined;
     const cards = [
         { lbl: '10 – 15', val: String(stats.sec1), sub: '' },
         { lbl: 'DOUBLES', val: String(stats.sec2), sub: `${stats.doublesHits}/21 (${pct}%)` },
         { lbl: '15 – 20', val: String(stats.sec3), sub: '' },
-        { lbl: 'SHANGHAI', val: String(stats.shanghaiCount), sub: '' }
+        hasShanghai
+            ? { lbl: 'SHANGHAI', val: String(stats.shanghaiCount), sub: '' }
+            : { lbl: d.cardDateLbl, val: dateStr, sub: '', smallVal: true }
     ];
     const cardW = 420, cardH = 160, gap = 36;
     const startX = (W - (cardW * 2 + gap)) / 2;
@@ -1865,8 +2113,8 @@ async function generateOche57ShareBlob() {
         ctx.fillText(c.lbl, cx + cardW / 2, cy + 44);
 
         ctx.fillStyle = '#d5b39a';
-        ctx.font = '700 66px Oswald, sans-serif';
-        ctx.fillText(c.val, cx + cardW / 2, cy + (c.sub ? 112 : 122));
+        ctx.font = c.smallVal ? '700 46px Oswald, sans-serif' : '700 66px Oswald, sans-serif';
+        ctx.fillText(c.val, cx + cardW / 2, cy + (c.sub ? 112 : 120));
 
         if (c.sub) {
             ctx.fillStyle = 'rgba(255,255,255,0.65)';
@@ -1882,37 +2130,163 @@ async function generateOche57ShareBlob() {
     return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
 }
 
-async function shareOche57Result() {
-    if (!lastJdcResult) return;
+async function generateTop3ShareBlob(period, rows) {
     const d = dict[currentLang];
-    const btn = document.getElementById('btnJdcShare');
+    const W = 1080, H = 1350;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#1e2d3a');
+    grad.addColorStop(0.55, '#2a3f50');
+    grad.addColorStop(1, '#182430');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.strokeStyle = 'rgba(223, 177, 91, 0.55)';
+    ctx.lineWidth = 6;
+    drawRoundedRect(ctx, 42, 42, W - 84, H - 84, 34);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#d5b39a';
+    ctx.font = '700 40px Oswald, sans-serif';
+    ctx.fillText('OCHE COACH', W / 2, 130);
+
+    ctx.fillStyle = '#dfb15b';
+    ctx.font = '900 66px Oswald, sans-serif';
+    ctx.fillText('OCHE 57 • TOP 3', W / 2, 215);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 34px Oswald, sans-serif';
+    ctx.fillText(period === 'month' ? d.podiumMonthCard : d.podiumAllCard, W / 2, 275);
+
+    const now = new Date();
+    const dateStr = `${now.getDate()}.${now.getMonth() + 1}.${now.getFullYear()}`;
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.font = '400 28px Roboto, sans-serif';
+    ctx.fillText(dateStr, W / 2, 322);
+
+    const cardX = 95, cardW = W - 190, cardH = 215, gap = 36, startY = 395;
+    const rankColors = ['#dfb15b', '#e2e8f0', '#d5b39a'];
+
+    for (let i = 0; i < 3; i++) {
+        const cy = startY + i * (cardH + gap);
+        const item = rows[i];
+
+        ctx.fillStyle = item ? '#1e2d3a' : 'rgba(30, 45, 58, 0.45)';
+        drawRoundedRect(ctx, cardX, cy, cardW, cardH, 26);
+        ctx.fill();
+
+        ctx.strokeStyle = i === 0 ? 'rgba(223, 177, 91, 0.7)' : 'rgba(255,255,255,0.12)';
+        ctx.lineWidth = i === 0 ? 4 : 3;
+        ctx.stroke();
+
+        // Poradie
+        ctx.textAlign = 'left';
+        ctx.fillStyle = rankColors[i];
+        ctx.font = '900 84px Oswald, sans-serif';
+        ctx.fillText(`${i + 1}.`, cardX + 42, cy + 136);
+
+        if (item) {
+            const sc = Number(item.best_score || 0);
+            const rank = getOche57Rank(sc).current;
+            let name = String(item.player_name || 'Hráč');
+            if (name.length > 20) name = name.slice(0, 19) + '…';
+
+            // Meno
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '700 48px Oswald, sans-serif';
+            ctx.fillText(name.toUpperCase(), cardX + 150, cy + 96);
+
+            // Odznak (pill)
+            ctx.font = '700 28px Oswald, sans-serif';
+            const bText = rank.name;
+            const bw = Math.max(130, ctx.measureText(bText).width + 44);
+            const bh = 46;
+            const bx = cardX + 150;
+            const by = cy + 122;
+
+            ctx.fillStyle = rank.bg;
+            drawRoundedRect(ctx, bx, by, bw, bh, 23);
+            ctx.fill();
+            ctx.strokeStyle = rank.color;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            ctx.textAlign = 'center';
+            ctx.fillStyle = rank.color;
+            ctx.fillText(bText, bx + bw / 2, by + 33);
+
+            // Skóre vpravo
+            ctx.textAlign = 'right';
+            ctx.fillStyle = i === 0 ? '#dfb15b' : '#ffffff';
+            ctx.font = '900 92px Oswald, sans-serif';
+            ctx.fillText(String(sc), cardX + cardW - 42, cy + 140);
+        } else {
+            ctx.fillStyle = 'rgba(255,255,255,0.45)';
+            ctx.font = '400 38px Roboto, sans-serif';
+            ctx.fillText(d.top3Empty, cardX + 150, cy + 122);
+
+            ctx.textAlign = 'right';
+            ctx.fillStyle = 'rgba(255,255,255,0.35)';
+            ctx.font = '900 72px Oswald, sans-serif';
+            ctx.fillText('—', cardX + cardW - 48, cy + 132);
+        }
+    }
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#dfb15b';
+    ctx.font = '700 38px Oswald, sans-serif';
+    ctx.fillText('ochecoach.eu', W / 2, 1255);
+
+    return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+}
+
+async function shareOche57Result(resultData = lastJdcResult, btnId = 'btnJdcShare', defaultLabelKey = 'btnShareResult') {
+    if (!resultData) return;
+    const d = dict[currentLang];
+    const btn = document.getElementById(btnId);
     if (btn) { btn.disabled = true; btn.innerText = d.shareGenerating; }
 
     try {
-        const blob = await generateOche57ShareBlob();
+        const blob = await generateOche57ShareBlob(resultData);
         if (!blob) throw new Error('Canvas error');
-        const file = new File([blob], `oche57-${lastJdcResult.stats.total}.png`, { type: 'image/png' });
-        const shareText = `OCHE 57 SKILL TEST: ${lastJdcResult.stats.total} pts (${lastJdcResult.rank.name}) • ochecoach.eu`;
-
-        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({ files: [file], title: 'OCHE 57 SKILL TEST', text: shareText });
-        } else {
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `oche57-${lastJdcResult.stats.total}.png`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 1500);
-            showDevToast(d.shareDownloaded);
-        }
+        const shareText = `OCHE 57 SKILL TEST: ${resultData.stats.total} pts (${resultData.rank.name}) • ochecoach.eu`;
+        await sharePngBlob(blob, `oche57-${resultData.stats.total}.png`, 'OCHE 57 SKILL TEST', shareText);
     } catch (e) {
         if (e && e.name !== 'AbortError') {
             console.error('Chyba zdieľania:', e);
         }
     } finally {
-        if (btn) { btn.disabled = false; btn.innerText = d.btnShareResult; }
+        if (btn) { btn.disabled = false; btn.innerText = d[defaultLabelKey]; }
+    }
+}
+
+async function shareTop3Podium() {
+    const d = dict[currentLang];
+    const btn = document.getElementById('btnTop3Share');
+    const period = top3ModalPeriod || 'all';
+    if (btn) { btn.disabled = true; btn.innerText = d.shareGenerating; }
+
+    try {
+        let rows = cachedTop3Rows[period];
+        if (!Array.isArray(rows)) {
+            const { data } = await supabase.rpc('get_oche57_top3', { p_period: period });
+            rows = Array.isArray(data) ? data : [];
+        }
+        const blob = await generateTop3ShareBlob(period, rows);
+        if (!blob) throw new Error('Canvas error');
+        const shareText = `OCHE 57 TOP 3 (${period === 'month' ? d.top3Month : d.top3All}) • ochecoach.eu`;
+        await sharePngBlob(blob, `oche57-top3-${period}.png`, 'OCHE 57 TOP 3', shareText);
+    } catch (e) {
+        if (e && e.name !== 'AbortError') {
+            console.error('Chyba zdieľania pódia:', e);
+        }
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerText = d.btnSharePodium; }
     }
 }
 
@@ -2034,10 +2408,22 @@ function setupEventListeners() {
             loadOche57Top3(this.getAttribute('data-period'), 'top3ModalList', '.top3-modal-pill');
         });
     });
+    if (document.getElementById('btnTop3Share')) {
+        document.getElementById('btnTop3Share').addEventListener('click', shareTop3Podium);
+    }
     if (document.getElementById('btnTop3PlayOche57')) {
         document.getElementById('btnTop3PlayOche57').addEventListener('click', () => {
             if (top3Modal) top3Modal.classList.add('hidden');
             document.getElementById('oche57LobbyBtn').click();
+        });
+    }
+
+    // Zdieľanie osobného rekordu OCHE 57 z Profilu
+    if (document.getElementById('btnProfShareO57')) {
+        document.getElementById('btnProfShareO57').addEventListener('click', () => {
+            if (cachedProfileBestO57) {
+                shareOche57Result(cachedProfileBestO57, 'btnProfShareO57', 'btnShareRecord');
+            }
         });
     }
 
@@ -2068,7 +2454,9 @@ function setupEventListeners() {
         });
     });
     if (document.getElementById('btnJdcShare')) {
-        document.getElementById('btnJdcShare').addEventListener('click', shareOche57Result);
+        document.getElementById('btnJdcShare').addEventListener('click', () => {
+            shareOche57Result(lastJdcResult, 'btnJdcShare', 'btnShareResult');
+        });
     }
 
     // Kliknutie na odporúčanie v Lobby
@@ -2463,6 +2851,7 @@ function setupEventListeners() {
     document.getElementById('btnStartAcademy').addEventListener('click', () => {
         isAcademyMode = true;
         sessionDrillResults = [];
+        sessionStartIso = new Date().toISOString();
         if (academyTrainingType === 'Club' && !(currentUserProfile && currentUserProfile.is_admin)) {
             saveActiveState({ mode: 'club_waiting', duration: academyDuration, sessionId: activeClubSessionId });
             showClubWaitingView();
@@ -2515,16 +2904,18 @@ function setupEventListeners() {
         }
     });
 
-    // OCHE 57 tlačidlá
+    // OCHE 57 tlačidlá (s haptikou, klikom a zábleskom)
     document.querySelectorAll('.jdc-hit-btn').forEach(btn => {
         btn.addEventListener('click', function() {
-            recordJdcDart(this.getAttribute('data-hit'));
+            recordJdcDart(this.getAttribute('data-hit'), this);
         });
     });
 
     document.getElementById('btnJdcUndo').addEventListener('click', () => {
         if (jdcHistory.length > 0) {
             jdcHistory.pop();
+            try { if (navigator.vibrate) navigator.vibrate(14); } catch (e) {}
+            playTapClick(false);
             saveActiveState({ mode: 'jdc', context: jdcContext, history: jdcHistory, isAcademyMode, trainingType: academyTrainingType, duration: academyDuration, sessionId: activeClubSessionId });
             renderJdcUI();
         }
@@ -2544,6 +2935,7 @@ function setupEventListeners() {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         isAcademyMode = false;
         sessionDrillResults = [];
+        sessionStartIso = new Date().toISOString();
         currentActiveGames = gamesDB[selectedFocus]; 
         
         if (selectedTime === 30) currentBlockPlan = [10, 5, 5, 10]; 
