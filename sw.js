@@ -1,9 +1,7 @@
-const CACHE_NAME = 'oche-coach-v10';
+const CACHE_NAME = 'oche-coach-v11';
 
-// 1. INŠTALÁCIA - Stiahne nové súbory do novej pamäte
+// 1. INŠTALÁCIA - Stiahne nové súbory a počká na potvrdenie používateľa (OBNOVIŤ)
 self.addEventListener('install', event => {
-  self.skipWaiting();
-
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache => {
       return cache.addAll([
@@ -18,7 +16,7 @@ self.addEventListener('install', event => {
   );
 });
 
-// Podpora pre 1-klikové obnovenie z aplikácie
+// 1-klikové obnovenie z prúžku v Lobby
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
