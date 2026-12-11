@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oche-coach-v11';
+const CACHE_NAME = 'oche-coach-v12';
 
 // 1. INŠTALÁCIA - Stiahne nové súbory a počká na potvrdenie používateľa (OBNOVIŤ)
 self.addEventListener('install', event => {
