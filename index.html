@@ -182,7 +182,7 @@
 
   <!-- OCHE 57 VÝSLEDOK -->
   <div id="jdcResultView" class="app-container hidden">
-    <header class="jdc-header" style="margin-top: 15px;">
+    <header class="jdc-header" style="margin-top: 8px;">
       <div class="jdc-title-bar">OCHE 57 SKILL TEST</div>
       <h1 id="t_jdcResTitle" class="jdc-res-heading">TEST UKONČENÝ</h1>
     </header>
@@ -212,10 +212,22 @@
         </div>
       </div>
 
+      <div id="jdcTop3Box" class="jdc-top3-box">
+        <div class="jdc-top3-head">
+          <span class="jdc-top3-title" id="t_jdcTop3Title">TOP 3 OCHE 57</span>
+          <div class="jdc-top3-tabs">
+            <button class="jdc-top3-pill active" data-period="all" id="t_top3All">CELKOVO</button>
+            <button class="jdc-top3-pill" data-period="month" id="t_top3Month">MESIAC</button>
+          </div>
+        </div>
+        <div id="jdcTop3List" class="jdc-top3-list"></div>
+      </div>
+
       <div id="jdcSaveStatus" class="save-status-msg"></div>
     </main>
 
-    <nav class="action-area">
+    <nav class="controls-vertical">
+      <button id="btnJdcShare" class="btn-secondary btn-share-gold">ZDIEĽAŤ VÝSLEDOK</button>
       <button id="btnJdcDone" class="btn-primary">DONE</button>
     </nav>
   </div>
@@ -454,6 +466,27 @@
         <li id="t_wnP3"><strong>Inteligentné odporúčanie:</strong> z nahádzaných dát appka poradí, čo trénovať nabudúce.</li>
       </ul>
       <button id="btnWhatsNewOk" class="btn-primary" style="width: 100%; font-size: 1.2rem; margin-top: 8px;">SUPER, IDEM NA ČIARU</button>
+    </div>
+  </div>
+
+  <!-- OCHE 57 ODOMKNUTIE (FREE CEZ AKADÉMIU / PREMIUM) -->
+  <div id="oche57UnlockModal" class="app-container hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.86); z-index: 105; justify-content: center; align-items: center; padding: 20px; box-sizing: border-box;">
+    <div class="auth-box" style="background: var(--bg-main); border: 1px solid var(--gold); border-radius: 12px; padding: 24px 20px; width: 100%; max-width: 400px; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.85); box-sizing: border-box; text-align: center;">
+      <button id="closeOche57UnlockBtn" class="btn-top-corner" style="top: 10px; right: 10px; opacity: 1;"><span class="x-icon" style="color: var(--text-dim);">✕</span></button>
+      <div style="font-family: 'Oswald', sans-serif; color: var(--gold); font-size: 0.8rem; letter-spacing: 2px; margin-bottom: 4px;">57-DART CHALLENGE</div>
+      <h2 id="t_o57LockTitle" style="font-family: 'Oswald', sans-serif; color: #fff; font-size: 1.65rem; margin: 0 0 10px 0; text-transform: uppercase;">OCHE 57 SKILL TEST</h2>
+      <p id="t_o57LockSub" style="color: var(--text-dim); font-size: 0.9rem; margin: 0 0 14px 0; line-height: 1.4;">Samostatný test z Lobby je pre Premium hráčov. Aj s FREE kontom si ho však vieš odomknúť zadarmo:</p>
+
+      <div class="o57-unlock-card">
+        <div class="o57-unlock-tag" id="t_o57LockFreeTag">ZDARMA CEZ AKADÉMIU</div>
+        <p id="t_o57LockFreeText">Odtrénuj 30-min blok v Akadémii a na záver ťa appka automaticky pustí na OCHE 57 – vrátane zápisu do TOP 3 a zdieľacej karty.</p>
+        <button id="btnO57GoAcademy" class="btn-primary" style="width: 100%; font-size: 1.1rem; padding: 11px 16px;">ÍSŤ DO AKADÉMIE</button>
+      </div>
+
+      <div class="o57-unlock-divider" id="t_o57LockOr">ALEBO</div>
+
+      <p id="t_o57LockPremText" style="color: var(--text-dim); font-size: 0.84rem; margin: 0 0 10px 0; line-height: 1.35;">Chceš hádzať OCHE 57 kedykoľvek hneď bez čakania?</p>
+      <button id="btnO57GoPremium" class="btn-primary btn-green-primary" style="width: 100%; font-size: 1.1rem; padding: 11px 16px;">ZÍSKAŤ PREMIUM</button>
     </div>
   </div>
 
