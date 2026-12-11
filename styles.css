@@ -161,18 +161,24 @@ body, html { margin: 0; padding: 0; height: 100%; background-color: var(--bg-mai
 .delta-down { color: var(--color-red); }
 .delta-flat { color: var(--text-dim); }
 
-/* SÚHRN BLOKOV V SUMMARY */
+/* SÚHRN TRÉNINGU (CELKOVÉ VYHODNOTENIE + KATEGÓRIE BEZ ROLOVANIA) */
 .summary-main { width: 100%; max-width: 400px; margin: auto; flex: 1; display: flex; flex-direction: column; justify-content: center; overflow-y: auto; min-height: 0; padding: 4px 0; }
-.summary-drills-box { background: var(--bg-dark); border: 1px solid rgba(255,255,255,0.07); border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; text-align: left; max-height: 185px; overflow-y: auto; }
-.summary-drill-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.06); gap: 8px; }
-.summary-drill-row:first-child { padding-top: 2px; }
-.summary-drill-row:last-child { border-bottom: none; padding-bottom: 2px; }
-.sd-name { font-family: 'Oswald', sans-serif; font-size: 0.95rem; color: #fff; letter-spacing: 0.4px; text-transform: uppercase; }
-.sd-sub { font-size: 0.75rem; color: var(--text-dim); }
+.summary-drills-box { background: var(--bg-dark); border: 1px solid rgba(223, 177, 91, 0.3); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; text-align: left; box-sizing: border-box; width: 100%; }
+.summary-overall { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.so-left { display: flex; flex-direction: column; min-width: 0; }
+.so-label { font-family: 'Oswald', sans-serif; font-size: 0.72rem; color: var(--gold); letter-spacing: 1.2px; text-transform: uppercase; }
+.so-sub { font-size: 0.8rem; color: var(--text-dim); margin-top: 2px; }
+.so-right { text-align: right; flex-shrink: 0; }
+.so-score { font-family: 'Oswald', sans-serif; font-size: 1.9rem; font-weight: 900; color: #fff; line-height: 1; }
+.so-career { font-size: 0.76rem; color: var(--text-dim); margin-top: 3px; font-weight: 500; }
+.summary-cat-list { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 6px; }
+.summary-cat-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
+.sd-name { font-family: 'Oswald', sans-serif; font-size: 0.95rem; color: #fff; letter-spacing: 0.5px; text-transform: uppercase; }
+.sd-sub { font-size: 0.74rem; color: var(--text-dim); }
 .sd-right { text-align: right; flex-shrink: 0; }
-.sd-score { font-family: 'Oswald', sans-serif; font-size: 1.1rem; font-weight: 700; color: var(--copper); }
-.sd-meta { font-size: 0.75rem; font-weight: 500; }
-.sd-pb { display: inline-block; background: rgba(223, 177, 91, 0.2); color: var(--gold); border: 1px solid var(--gold); border-radius: 4px; padding: 0 5px; font-family: 'Oswald', sans-serif; font-size: 0.65rem; margin-left: 4px; vertical-align: middle; }
+.sd-score { font-family: 'Oswald', sans-serif; font-size: 1.08rem; font-weight: 700; color: var(--copper); line-height: 1.1; }
+.sd-meta { font-size: 0.73rem; font-weight: 500; color: var(--text-dim); margin-top: 1px; }
+.sd-pb { display: inline-block; background: rgba(223, 177, 91, 0.2); color: var(--gold); border: 1px solid var(--gold); border-radius: 4px; padding: 0 5px; font-family: 'Oswald', sans-serif; font-size: 0.65rem; margin-left: 5px; vertical-align: middle; }
 
 /* OZNAM NOVINIEK & ODOMKNUTIE OCHE 57 */
 .wn-list { text-align: left; padding-left: 18px; margin: 0 0 18px 0; color: var(--text-main); font-size: 0.92rem; line-height: 1.45; }
@@ -242,9 +248,12 @@ body, html { margin: 0; padding: 0; height: 100%; background-color: var(--bg-mai
 .jdc-controls { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 4px; }
 .jdc-btn-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; }
 .jdc-btn-grid-2 { grid-template-columns: repeat(2, 1fr); }
-.jdc-hit-btn { background: var(--bg-dark); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 16px 4px; color: #fff; font-family: 'Oswald', sans-serif; font-size: 1.05rem; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; transition: transform 0.08s ease; }
+.jdc-hit-btn { background: var(--bg-dark); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 16px 4px; color: #fff; font-family: 'Oswald', sans-serif; font-size: 1.05rem; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; transition: transform 0.08s ease, background-color 0.12s ease, box-shadow 0.12s ease; -webkit-tap-highlight-color: transparent; }
 .jdc-hit-btn:active { transform: scale(0.95); }
 .jdc-hit-btn span { font-family: 'Roboto', sans-serif; font-size: 0.78rem; opacity: 0.75; font-weight: 400; }
+.jdc-hit-btn.flash-hit { background-color: var(--color-green) !important; color: var(--bg-dark) !important; border-color: var(--color-green) !important; box-shadow: 0 0 16px rgba(34, 197, 94, 0.7); transform: scale(0.95); }
+.jdc-hit-btn.flash-hit span { color: var(--bg-dark); opacity: 0.9; }
+.jdc-hit-btn.flash-miss { background-color: var(--color-red) !important; color: #fff !important; border-color: var(--color-red) !important; box-shadow: 0 0 16px rgba(239, 68, 68, 0.7); transform: scale(0.95); }
 .btn-miss { border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
 .btn-single { border-color: rgba(255, 255, 255, 0.3); }
 .btn-double { border-color: rgba(34, 197, 94, 0.55); color: #86efac; }
@@ -291,6 +300,8 @@ body, html { margin: 0; padding: 0; height: 100%; background-color: var(--bg-mai
 .prof-o57-badge { display: inline-block; padding: 3px 16px; border-radius: 999px; font-family: 'Oswald', sans-serif; font-size: 1rem; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; border: 2px solid currentColor; }
 .prof-o57-badge.master-glow { box-shadow: 0 0 14px rgba(223, 177, 91, 0.6); }
 .prof-o57-meta { font-size: 0.82rem; color: var(--text-main); font-weight: 400; }
+.prof-share-btn { margin-top: 9px; background: rgba(223, 177, 91, 0.12); border: 1px solid var(--gold); color: var(--gold); border-radius: 7px; padding: 5px 14px; font-family: 'Oswald', sans-serif; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.9px; text-transform: uppercase; cursor: pointer; transition: background-color 0.12s ease; }
+.prof-share-btn:active { background: rgba(223, 177, 91, 0.28); }
 .prof-cat-filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-bottom: 10px; }
 .prof-cat-pill { background: var(--bg-dark); border: 1px solid rgba(255,255,255,0.12); color: var(--text-dim); border-radius: 999px; padding: 4px 10px; font-family: 'Oswald', sans-serif; font-size: 0.75rem; letter-spacing: 0.5px; text-transform: uppercase; cursor: pointer; }
 .prof-cat-pill.active { background: var(--copper); color: var(--bg-dark); border-color: var(--copper); font-weight: 700; }
